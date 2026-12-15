@@ -4,7 +4,7 @@ import { access, cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, stat,
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { create } from 'tar';
-import { manifestSchema, catalogSchema } from '@dory/app-protocol';
+import { manifestSchema, catalogSchema } from '@getdory/app-protocol';
 import { currentTarget, filename, installDriver } from './platform.mjs';
 import { sha256, writeCatalog } from './catalog.mjs';
 

@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { catalogSchema } from '@dory/app-protocol';
+import { catalogSchema } from '@getdory/app-protocol';
 import { sha256 } from '../scripts/catalog.mjs';
 import { filename, targets } from '../scripts/platform.mjs';
 

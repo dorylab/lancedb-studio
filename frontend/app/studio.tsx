@@ -1,6 +1,6 @@
 'use client';
 
-import { createDoryApp, type AppContext, type DoryApp, type ViewState } from '@dory/app-sdk';
+import { createDoryApp, type AppContext, type DoryApp, type ViewState } from '@getdory/app-sdk';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Database, History, Layers, LockKeyhole, PanelLeft, Search, Table2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';

@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
-import { catalogSchema, manifestSchema } from '@dory/app-protocol';
+import { catalogSchema, manifestSchema } from '@getdory/app-protocol';
 import { extract } from 'tar';
 import { createFixture } from '../fixtures/create.cjs';
 import { currentTarget, filename } from '../scripts/platform.mjs';

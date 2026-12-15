@@ -2,7 +2,7 @@ import { createPrivateKey, createPublicKey, verify } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { catalogSchema, manifestSchema } from '@dory/app-protocol';
+import { catalogSchema, manifestSchema } from '@getdory/app-protocol';
 import { writeMedia } from './media.mjs';
 
 const { values } = parseArgs({

@@ -12,7 +12,7 @@ On Web, the server administrator installs Studio once. Mount each existing datab
 
 ## Build and verify
 
-Build on the target platform using Node 24 and npm 11. Linux also needs GNU binutils for `strip`. The browser test uses Playwright Chromium by default. To run an installed Google Chrome instead, set `CHROME_CHANNEL=chrome`. No LanceDB SDK is needed in Dory. The public Dory SDK and protocol packages are pinned as versioned tarballs under `vendor/` until npm distribution is available.
+Build on the target platform using Node 24 and npm 11. Linux also needs GNU binutils for `strip`. The browser test uses Playwright Chromium by default. To run an installed Google Chrome instead, set `CHROME_CHANNEL=chrome`. No LanceDB SDK is needed in Dory. The public `@getdory` SDK, protocol and developer kit versions are pinned in the npm lockfiles.
 
 ```sh
 npm ci --ignore-scripts
@@ -25,6 +25,12 @@ npm run typecheck
 npm run test:ui
 npm run test:release
 ```
+
+## Local development
+
+After the three dependency setup steps above, use `npm run dev` to open Studio in Dory Desktop. Use `npm run preview` to open a browser with sample data. The CLI creates a sample database in `.tmp/fixtures/A` on first use, runs the driver locally and reloads Studio after successful static builds. Press Ctrl+C to stop it. To try another existing database, run `npm run dev -- --desktop --directory /absolute/path`. Run `npm run doctor` for diagnostics and `npm run check` to verify the manifest, driver handshake and types.
+
+## Acceptance tests
 
 The UI test loads the real static site with a test parent that implements the SDK message protocol and talks to a real local driver. Desktop uses a separate origin. Web uses an opaque sandbox, a per-navigation nonce and a MessageChannel initiated by Studio. The Web content security policy blocks direct network calls. It exercises paging, images, similarity, version history, theme changes, Chinese strings and narrow screens. The test parent simulates Dory switching between the two static pages and a placeholder for Explorer. It verifies that Studio renders its own navigation only in Full mode and that the second gallery page, selection, scroll position and table filter return after navigation. The release test builds the Composed and Full manifests in temporary directories, signs catalogs with a one-use key, checks both digests, detects modified content and runs each packaged native driver. Each driver reads all 123 records and checks the images, nearest neighbors and version history. A digest of the sample database must match before and after the test. These tests complement signed Electron acceptance in the Dory project.
 

@@ -2,7 +2,7 @@ import { createPrivateKey } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { catalogSchema, manifestSchema } from '@dory/app-protocol';
+import { catalogSchema, manifestSchema } from '@getdory/app-protocol';
 import { filename, targets } from './platform.mjs';
 import { sha256, writeCatalog } from './catalog.mjs';
 

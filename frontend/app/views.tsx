@@ -1,4 +1,4 @@
-import type { DoryApp, ScanResult, ViewState } from '@dory/app-sdk';
+import type { DoryApp, ScanResult, ViewState } from '@getdory/app-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Clock3, Grid2X2, ImageOff, ScanSearch, Table2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
