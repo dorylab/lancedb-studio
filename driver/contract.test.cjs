@@ -23,22 +23,22 @@ test('Driver v1 advertises only the signed manifest features', () => {
     assert.equal(manifest.driver.entry, 'driver/index.cjs');
 });
 
-test('test rejects absent, unrelated and symlink-only databases without creating anything', async t => {
+test('test rejects absent, unrelated and symlink-only databases without creating anything', async (t) => {
     const root = await temp(t);
     await assert.rejects(driver.test({ directory: join(root, 'missing') }), { code: 'ENOENT' });
-    await assert.rejects(driver.test({ directory: root }), /existing LanceDB/);
+    await assert.rejects(driver.test({ directory: root }), /INVALID_DIRECTORY/);
     assert.deepEqual(await readdir(root), []);
     await mkdir(join(root, 'fake.lance'));
     await writeFile(join(root, 'unrelated'), 'not a table');
     const source = await createFixture(root, 'source', 100);
     await symlink(join(source, 'products.lance'), join(root, 'broken.lance'));
     const before = await readdir(root, { recursive: true });
-    await assert.rejects(driver.test({ directory: root }), /existing LanceDB/);
+    await assert.rejects(driver.test({ directory: root }), /INVALID_DIRECTORY/);
     assert.deepEqual(await readdir(root, { recursive: true }), before);
     await assert.rejects(driver.open({ directory: 's3://remote' }), /absolute local/);
 });
 
-test('independent sessions page, project and search pinned data without changing versions', async t => {
+test('independent sessions page, project and search pinned data without changing versions', async (t) => {
     const root = await temp(t);
     const a = { directory: await createFixture(root, 'a', 0) };
     const b = { directory: await createFixture(root, 'b', 1000) };
@@ -49,34 +49,52 @@ test('independent sessions page, project and search pinned data without changing
     t.after(() => Promise.all([one.close(), two.close()]));
     assert.deepEqual(one.capabilities().capabilities, manifest.driver.capabilities);
     assert.deepEqual(one.listTables({}), ['categories', 'products']);
-    assert.deepEqual((await one.describeTable({ table })).map(column => column.name), ['id', 'name', 'thumbnail', 'vector']);
+    assert.deepEqual(
+        (await one.describeTable({ table })).map((column) => column.name),
+        ['id', 'name', 'thumbnail', 'vector'],
+    );
     const versions = () => one.invoke({ method: 'listVersions', args: { table } });
     const initial = await versions();
-    assert.deepEqual(initial.map(version => version.version), [1, 2]);
+    assert.deepEqual(
+        initial.map((version) => version.version),
+        [1, 2],
+    );
 
     const ids = [];
     let offset = 0;
     for (const expected of [50, 50, 23]) {
-        const [aPage, bPage] = await Promise.all([one, two].map(c => c.scan({ table, offset, columns: ['id'] })));
+        const [aPage, bPage] = await Promise.all([one, two].map((c) => c.scan({ table, offset, columns: ['id'] })));
         assert.equal(aPage.rows.length, expected);
         assert.equal(aPage.total, 123);
         assert.equal(aPage.hasMore, expected === 50);
-        assert.deepEqual(aPage.rows.map(row => row.id + 1000), bPage.rows.map(row => row.id));
+        assert.deepEqual(
+            aPage.rows.map((row) => row.id + 1000),
+            bPage.rows.map((row) => row.id),
+        );
         assert.deepEqual(Object.keys(aPage.rows[0]), ['id']);
-        ids.push(...aPage.rows.map(row => row.id));
+        ids.push(...aPage.rows.map((row) => row.id));
         offset = aPage.nextOffset;
     }
-    assert.deepEqual(ids, Array.from({ length: 123 }, (_, i) => i + 1));
+    assert.deepEqual(
+        ids,
+        Array.from({ length: 123 }, (_, i) => i + 1),
+    );
     const page = await one.scan({ table, limit: 3 });
     assert.match(page.rows[0].thumbnail, /^data:image\/png;base64,/);
     assert.equal(page.rows[1].thumbnail, null);
     assert.deepEqual(page.rows[2].thumbnail, { bytes: 13, mime: null });
     assert.deepEqual(page.rows[0].vector, [0, 0, 1]);
     assert.ok(Buffer.byteLength(JSON.stringify(page)) < PAGE_BYTES);
-    const search = args => one.invoke({ method: 'searchSimilar', args });
+    const search = (args) => one.invoke({ method: 'searchSimilar', args });
     const hits = await search({ table, recordId: 1 });
-    assert.deepEqual(hits.map(hit => hit.row.id), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    assert.deepEqual(hits.map(hit => hit.distance), [1, 4, 9, 16, 25, 36, 49, 64, 81, 100]);
+    assert.deepEqual(
+        hits.map((hit) => hit.row.id),
+        [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    );
+    assert.deepEqual(
+        hits.map((hit) => hit.distance),
+        [1, 4, 9, 16, 25, 36, 49, 64, 81, 100],
+    );
     assert.deepEqual(hits, await search({ table, offset: 0 }));
     await assert.rejects(search({ table: 'categories', offset: 0 }), /vector column/);
     await assert.rejects(search({ table, recordId: 800 }), /usable vector/);

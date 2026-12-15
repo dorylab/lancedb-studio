@@ -6,7 +6,7 @@ const { join } = require('node:path');
 const { createFixture } = require('../fixtures/create.cjs');
 const { probe } = require('./index.cjs');
 
-test('reads an existing local database without creating missing directories', async t => {
+test('reads an existing local database without creating missing directories', async (t) => {
     const root = await mkdtemp(join(tmpdir(), 'studio-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const missing = join(root, 'missing');

@@ -31,15 +31,24 @@ function preview(value, detail = false, depth = 0) {
     if (depth >= 5) return '…';
     if (value instanceof Vector || Array.isArray(value) || ArrayBuffer.isView(value)) {
         if (value.length > (detail ? 65536 : 128)) return { length: value.length };
-        return Array.from(value, item => preview(item, detail, depth + 1));
+        return Array.from(value, (item) => preview(item, detail, depth + 1));
     }
-    return Object.fromEntries(Object.keys(value).slice(0, 256).map(key => [key, preview(value[key], detail, depth + 1)]));
+    return Object.fromEntries(
+        Object.keys(value)
+            .slice(0, 256)
+            .map((key) => [key, preview(value[key], detail, depth + 1)]),
+    );
 }
 
 function projection(fields, columns) {
-    const names = fields.map(field => field.name);
+    const names = fields.map((field) => field.name);
     if (columns === undefined) return names;
-    if (!Array.isArray(columns) || !columns.length || new Set(columns).size !== columns.length || columns.some(column => !names.includes(column))) {
+    if (
+        !Array.isArray(columns) ||
+        !columns.length ||
+        new Set(columns).size !== columns.length ||
+        columns.some((column) => !names.includes(column))
+    ) {
         throw new Error('Invalid projection');
     }
     return columns;
@@ -62,7 +71,7 @@ async function scan(snapshot, { columns, offset = 0, limit = 50 }, signal) {
         batches: for await (const batch of query) {
             signal?.throwIfAborted();
             for (const row of batch) {
-                const record = Object.fromEntries(selected.map(name => [name, preview(row[name], limit === 1)]));
+                const record = Object.fromEntries(selected.map((name) => [name, preview(row[name], limit === 1)]));
                 const size = byteLength(record) + 1;
                 if (size > remaining) {
                     if (rows.length === 0) throw new Error('Row exceeds the preview limit. Select fewer columns.');

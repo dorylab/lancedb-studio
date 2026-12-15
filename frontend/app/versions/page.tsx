@@ -1,3 +1,4 @@
+import Studio from '../studio';
 export default function Versions() {
-    return <main><h1>Versions</h1></main>;
+    return <Studio view="versions" />;
 }

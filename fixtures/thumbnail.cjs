@@ -14,13 +14,13 @@ function thumbnail(index) {
     const side = 96;
     const stride = side * 3 + 1;
     const rgb = Buffer.alloc(side * stride);
-    const color = [0, 1, 2].map(channel => 62 + ((index * 97 + channel * 59) % 166));
+    const color = [0, 1, 2].map((channel) => 62 + ((index * 97 + channel * 59) % 166));
     const width = 14 + (index % 6) * 2;
     const top = 19 + (index % 5) * 4;
     for (let y = 0; y < side; ++y) {
         for (let x = 0; x < side; ++x) {
             const dx = Math.abs(x - side / 2);
-            let shade = y > 74 ? 0.22 : 0.10;
+            let shade = y > 74 ? 0.22 : 0.1;
             if (y > top - 7 && y < top && dx < 9) shade = 0.78;
             if (y >= top && y < 78 && dx < width) {
                 shade = 1 - ((x - 44) / 90) ** 2;

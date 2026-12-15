@@ -1,0 +1,100 @@
+name: Build LanceDB Studio for Dory Desktop
+on:
+    pull_request:
+    workflow_dispatch:
+        inputs:
+            version:
+                description: Release version (for example 0.1.0)
+                required: true
+                type: string
+            revision:
+                description: Next positive catalog revision
+                required: true
+                type: number
+            layout:
+                description: Workspace mode
+                type: choice
+                required: true
+                default: full
+                options: [full, composed]
+            changelog:
+                description: Changes since the last version
+                type: string
+                required: true
+
+permissions:
+    contents: read
+env:
+    NEXT_TELEMETRY_DISABLED: '1'
+jobs:
+    check:
+        runs-on: macos-15
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+            - name: Install locked dependencies
+              run: |
+                  npm ci --ignore-scripts
+                  npm --prefix driver ci --omit=dev --omit=optional --ignore-scripts
+                  npm --prefix frontend ci --ignore-scripts
+                  npx --no-install playwright install chromium
+            - name: Run driver, UI and archive tests
+              env:
+                  CHROME_CHANNEL: chromium
+              run: |
+                  npm test
+                  npm run build
+                  npm run typecheck
+                  npm run test:ui
+                  npm run test:release
+    package:
+        if: github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch
+        needs: check
+        runs-on: macos-15
+        timeout-minutes: 15
+        environment: release
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+            - name: Build static site
+              run: |
+                  npm ci --ignore-scripts
+                  npm --prefix frontend ci --ignore-scripts
+                  npm run build
+            - name: Build archive and sign catalog
+              shell: bash
+              env:
+                  CATALOG_SIGNING_KEY: ${{ secrets.DORY_APP_CATALOG_SIGNING_KEY }}
+                  APP_VERSION: ${{ inputs.version }}
+                  APP_LAYOUT: ${{ inputs.layout }}
+                  CATALOG_REVISION: ${{ inputs.revision }}
+                  APP_CHANGES: ${{ inputs.changelog }}
+              run: |
+                  set -euo pipefail
+                  umask 077
+                  test -n "$CATALOG_SIGNING_KEY"
+                  key="$(mktemp "$RUNNER_TEMP/ed25519.XXXXXX")"
+                  trap 'rm -f "$key"' EXIT
+                  printf '%s\n' "$CATALOG_SIGNING_KEY" > "$key"
+                  unset CATALOG_SIGNING_KEY
+                  node scripts/pack.mjs --version="$APP_VERSION" --mode="$APP_LAYOUT" --revision="$CATALOG_REVISION" --changelog="$APP_CHANGES" --key="$key"
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: studio-darwin-arm64
+                  path: |
+                      dist/*/*/*.doryapp
+                      dist/*/*/studio.png
+                      dist/*/*/catalog.json
+                      dist/*/*/catalog.json.sig
+                      dist/*/*/entry.json
+                  if-no-files-found: error
+                  compression-level: 0

@@ -20,14 +20,14 @@ async function existingTables(directory, signal) {
         signal?.throwIfAborted();
         if (!entry.isDirectory() || !entry.name.endsWith('.lance')) continue;
         const versions = join(directory, entry.name, '_versions');
-        const metadata = await lstat(versions).catch(error => {
+        const metadata = await lstat(versions).catch((error) => {
             if (error.code !== 'ENOENT') throw error;
         });
         if (!metadata?.isDirectory()) continue;
         const files = await readdir(versions, { withFileTypes: true });
-        if (files.some(file => file.isFile() && /^\d+\.manifest$/.test(file.name))) names.add(entry.name.slice(0, -6));
+        if (files.some((file) => file.isFile() && /^\d+\.manifest$/.test(file.name))) names.add(entry.name.slice(0, -6));
     }
-    if (!names.size) throw new Error('Select an existing LanceDB database directory');
+    if (!names.size) throw new Error('INVALID_DIRECTORY');
     return names;
 }
 
@@ -75,16 +75,20 @@ function connection(db, names) {
             return [...names];
         },
         describeTable({ table }, signal) {
-            return read(table, signal, ({ fields }) => fields.map(field => ({
-                name: field.name, type: String(field.type), nullable: field.nullable,
-            })));
+            return read(table, signal, ({ fields }) =>
+                fields.map((field) => ({
+                    name: field.name,
+                    type: String(field.type),
+                    nullable: field.nullable,
+                })),
+            );
         },
         scan(request, signal) {
-            return read(request.table, signal, snapshot => scan(snapshot, request, signal));
+            return read(request.table, signal, (snapshot) => scan(snapshot, request, signal));
         },
         async invoke({ method, args }, signal) {
             if (method === 'listVersions') return read(args.table, signal, listVersions);
-            if (method === 'searchSimilar') return read(args.table, signal, snapshot => searchSimilar(snapshot, args, signal));
+            if (method === 'searchSimilar') return read(args.table, signal, (snapshot) => searchSimilar(snapshot, args, signal));
             throw new Error('Unsupported method');
         },
         async close() {
@@ -107,9 +111,9 @@ async function open({ directory }, signal) {
     signal?.throwIfAborted();
     const db = await lancedb.connect(path);
     try {
-        const names = (await db.tableNames()).filter(name => allowed.has(name));
+        const names = (await db.tableNames()).filter((name) => allowed.has(name));
         signal?.throwIfAborted();
-        if (!names.length || byteLength(names) > PAGE_BYTES) throw new Error('Cannot list the tables in this directory');
+        if (!names.length || byteLength(names) > PAGE_BYTES) throw new Error('INVALID_DIRECTORY');
         return connection(db, names);
     } catch (error) {
         db.close();
@@ -134,7 +138,7 @@ async function probe(directory) {
         const table = 'products';
         const { rows } = await session.scan({ table, columns: ['id', 'name'] });
         const versions = await session.invoke({ method: 'listVersions', args: { table } });
-        return { tables, rows, versions: versions.map(item => item.version) };
+        return { tables, rows, versions: versions.map((item) => item.version) };
     } finally {
         await session.close();
     }

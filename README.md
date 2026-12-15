@@ -1,16 +1,48 @@
 # LanceDB Studio
 
-Desktop App probe for macOS Apple Silicon. The driver and Next.js UI have independent dependency trees. Run with Node 24 and npm 11.
+LanceDB Studio is a read-only workspace app for Dory Desktop on macOS Apple Silicon. Open an existing local database, browse tables or image galleries, compare records with an existing vector and review table history. Full mode owns the sidebar. Composed mode leaves workspace navigation to Dory and keeps the table selector in Studio.
+
+![A local product gallery and similar records](assets/studio.png)
+
+## Build and verify
+
+Use Node 24 and npm 11 on an Apple Silicon Mac. The browser test uses an installed Chrome or Playwright Chromium with `CHROME_CHANNEL=chromium`. No LanceDB SDK is needed in Dory. The public Dory SDK and protocol packages are pinned as versioned tarballs under `vendor/` until npm distribution is available.
 
 ```sh
-npm --prefix driver ci --omit=optional
-npm --prefix frontend ci
-npm run fixtures
+npm ci --ignore-scripts
+npm --prefix driver ci --omit=dev --omit=optional --ignore-scripts
+npm --prefix frontend ci --ignore-scripts
 npm test
 npm run build
-npm --prefix frontend run typecheck
+npm run typecheck
+npm run test:ui
+npm run test:release
 ```
 
-The fixture generator creates fresh databases under `.tmp/fixtures/A` and `.tmp/fixtures/B`. It never overwrites existing directories. The two databases have a common `products` table with disjoint primary keys.
+The UI test loads the real static site in a separate-origin iframe, with a test parent that implements the SDK message protocol and talks to a real local driver. It exercises paging, images, similarity, version history, Explorer navigation requests, theme changes, Chinese strings and composed mode. The release test signs a temporary catalog with a one-use key, verifies both the signature and digest, and extracts and runs the packaged native driver. These tests complement signed Electron acceptance in the Dory project.
 
-For the signed desktop smoke test use `driver/index.cjs` with its installed dependencies, the database directory `.tmp/fixtures/A`, and the exported site under `frontend/out`. The driver's `probe(directory)` returns the first 50 product names and IDs along with the table list and versions. The UI exposes hydrated Datasets and Versions pages at `/datasets/` and `/versions/`.
+Run `npm run fixtures` for two fresh databases under `.tmp/fixtures/A` and `.tmp/fixtures/B`. Choose another destination with `npm run fixtures -- .tmp/demo`. The generator never replaces data. Both databases have a `products` table with 123 records, separate IDs, two committed versions, three-dimensional vectors, synthetic PNGs, nulls and invalid bytes. Select the first product in A and choose **Find similar**. Expect IDs 2–11 with squared L2 distances from 1 through 100. The categories table has no vector.
+
+## Runtime contract
+
+- `dory.manifest.json` targets Dory Host API 1. Only the Node driver reads the selected path. It verifies existing local tables before connecting, pins a version on the first read of each table and releases handles on close. Reconnect to pick up writes from other tools.
+- `scan` defaults to 50 records, stops at 200 records or the message size limit and accepts projected fields. Pass the returned `nextOffset` to continue. Embedded PNG, JPEG, GIF and WebP bytes can be viewed locally. Large binaries and long vectors use a compact placeholder until their record is selected. The UI never downloads external images.
+- `searchSimilar` takes a table and either a zero-based record offset or an existing ID in the id field. It uses a fixed-size floating-point vector, excludes the selected row by its internal ID and returns up to ten matches with squared L2 distance. No models, cloud access or API keys are needed. `listVersions` returns version IDs, timestamps and available row counts.
+- Dory provides a session-bound MessageChannel. The frontend has no Electron preload, file picker or native dependencies. View state contains the selected table, page cursors, record, layout and scroll position. Closing the app disposes the channel and cancels outstanding requests.
+
+## Build independent releases
+
+```sh
+npm run pack:app -- --version 0.1.0
+npm run pack:app -- --version 0.1.1 --mode composed
+npm run pack:app -- --version 0.1.2 --key "$CATALOG_KEY_PATH" --revision 3 \
+    --changelog 'Improve gallery previews and navigation.'
+```
+
+Build the site first. Packing installs only the locked production driver dependencies in a temporary directory with lifecycle scripts, optional models and executable links disabled. The Apple Silicon native binding is a direct dependency. For a Developer ID signature on the native module, pass `--identity "$CODESIGN_IDENTITY"` on a configured Mac. This is independent from catalog signing.
+
+Each build writes a gzip tar archive with the `.doryapp` extension, a catalog entry and the screenshot under `dist/<version>/<mode>/`. The archive contains the manifest, static site, screenshot, compiled native module and JS runtime. Without a signing key the output is a staging artifact only. A private Ed25519 PEM file and a monotonically increasing catalog revision produce `catalog.json` and the detached base64 `catalog.json.sig`. Use only the approved key whose public half is trusted by the Dory build. Keep private keys outside this checkout.
+
+The manual GitHub Actions release workflow reads the PEM from the protected release environment secret `DORY_APP_CATALOG_SIGNING_KEY` on the default branch. It uploads release artifacts to the workflow run and has read-only repository permissions. For distribution, host the reviewed archive and `studio.png` on the GitHub Release tagged `v<version>`, then serve the catalog and signature together at the host's configured endpoint. Override the two asset URLs with `--url` and `--screenshot` for another HTTPS host. Keep previous assets immutable for rollback. Use separate versions or separate test profiles for different layouts.
+
+The package script produces a one-app catalog. A multi-app catalog publisher should incorporate `entry.json` into the complete catalog and sign its final bytes. Never replace an existing shared catalog with the single-app test fixture.
