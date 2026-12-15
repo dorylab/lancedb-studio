@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, createPrivateKey, sign } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createHash, createPrivateKey } from 'node:crypto';
 import { access, cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { create } from 'tar';
 import { manifestSchema, catalogSchema } from '@dory/app-protocol';
-import { writeMedia } from './media.mjs';
+import { currentTarget, filename, installDriver } from './platform.mjs';
+import { sha256, writeCatalog } from './catalog.mjs';
 
 const { values } = parseArgs({
     options: {
@@ -26,7 +26,8 @@ const version = values.version || manifest.version;
 const mode = values.mode ?? manifest.workspace.mode;
 if (!/^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.test(version)) throw new Error('Expected a numbered release');
 if (!['full', 'composed'].includes(mode)) throw new Error('Expected full or composed layout');
-if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new Error('Build the native package on an Apple Silicon Mac');
+const target = currentTarget();
+if (values.identity && process.platform !== 'darwin') throw new Error('Developer ID signing only applies to macOS');
 manifest.version = version;
 manifest.workspace.mode = mode;
 manifestSchema.parse(manifest);
@@ -36,25 +37,19 @@ if (key) {
     if (key.asymmetricKeyType !== 'ed25519') throw new Error('Catalog signing requires an Ed25519 private key');
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('Provide a positive catalog revision');
 }
-const filename = 'lancedb-studio-' + version + '-darwin-arm64.doryapp';
-const url = values.url || 'https://github.com/dorylab/lancedb-studio/releases/download/v' + version + '/' + filename;
+const archiveName = filename(version, target);
+const url = values.url || 'https://github.com/dorylab/lancedb-studio/releases/download/v' + version + '/' + archiveName;
 const screenshot = values.screenshot || new URL('studio.png', url).href;
 for (const address of [url, screenshot]) {
     const parsed = new URL(address);
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password || address.length > 2048)
         throw new Error('Expected a public HTTPS URL');
 }
-const changelog = values.changelog || 'LanceDB now shows its logo in the data source form, connection cards and connection switcher.';
+const changelog = values.changelog || 'Browse read-only LanceDB databases in Dory Desktop and self-hosted Dory on Linux.';
 if (changelog.length > 3000) throw new Error('Shorten the changelog to 3000 characters');
 const output = resolve(values.output, version, mode);
 await mkdir(output, { recursive: true });
 const stage = await mkdtemp(join(output, 'stage-'));
-
-async function sha256(file) {
-    const digest = createHash('sha256');
-    for await (const bytes of createReadStream(file, { highWaterMark: 1024 * 1024 })) digest.update(bytes);
-    return digest.digest('hex');
-}
 
 async function copyFiles(path) {
     await cp(path, join(stage, path), {
@@ -69,23 +64,20 @@ async function copyFiles(path) {
 }
 
 try {
-    for (const file of ['index.cjs', 'methods.cjs', 'preview.cjs', 'package.json', 'package-lock.json']) await copyFiles(join('driver', file));
-    // Build the production tree from its own lockfile. Never ship the checkout's development modules or run install hooks.
-    const runtime = join(stage, 'driver');
-    execFileSync(
-        'npm',
-        ['ci', '--omit=dev', '--omit=optional', '--ignore-scripts', '--no-bin-links', '--no-fund', '--no-audit', '--prefer-offline'],
-        { cwd: runtime, stdio: 'inherit' },
-    );
-    for (const name of ['package.json', 'package-lock.json', 'node_modules/.package-lock.json']) await rm(join(runtime, name), { force: true });
+    for (const file of ['index.cjs', 'methods.cjs', 'preview.cjs']) await copyFiles(join('driver', file));
     await copyFiles('assets/icon.png');
     await copyFiles('assets/studio.png');
     await copyFiles(manifest.ui.root);
     for (const page of ['index.html', 'datasets/index.html', 'versions/index.html']) {
-        await access(join(stage, manifest.ui.root, page));
+        const html = await readFile(join(stage, manifest.ui.root, page), 'utf8');
+        const prefix = process.platform === 'linux' ? '/dory-app/' + manifest.id + '/' + version : '';
+        if (!html.includes('src="' + prefix + '/_next/static/')) {
+            throw new Error('Rebuild the frontend for ' + target + ' with STUDIO_VERSION=' + version);
+        }
     }
-    const native = join(stage, 'driver/node_modules/@lancedb/lancedb-darwin-arm64/lancedb.darwin-arm64.node');
+    const native = await installDriver(join(stage, 'driver'));
     await access(native);
+    if ((await stat(native)).size > 384 * 1024 * 1024) throw new Error('Native module exceeds the App Center file limit');
     if (values.identity) {
         execFileSync('/usr/bin/codesign', ['--force', '--sign', values.identity, '--options', 'runtime', '--timestamp', native]);
         execFileSync('/usr/bin/codesign', ['--verify', '--strict', native]);
@@ -102,7 +94,7 @@ try {
         entries.push(name);
         if (info.isFile()) content.update(JSON.stringify([name, await sha256(file)]) + '\n');
     }
-    const archive = join(stage, filename);
+    const archive = join(stage, archiveName);
     await create(
         {
             cwd: stage,
@@ -135,18 +127,11 @@ try {
         screenshot,
     };
     const release = catalogSchema.parse({ schemaVersion: 1, revision: key ? revision : 1, apps: [entry] });
-    await rename(archive, join(output, filename));
+    await rename(archive, join(output, archiveName));
     await cp(join(stage, 'assets/studio.png'), join(output, 'studio.png'));
     await writeFile(join(output, 'entry.json'), JSON.stringify(entry, null, 4) + '\n');
-    await writeMedia(output, entry, release.revision, key);
-    if (key) {
-        const catalog = Buffer.from(JSON.stringify(release, null, 4) + '\n');
-        await writeFile(join(output, 'catalog.json.sig'), sign(null, catalog, key).toString('base64'));
-        await writeFile(join(output, 'catalog.json'), catalog);
-    } else {
-        for (const name of ['catalog.json', 'catalog.json.sig']) await rm(join(output, name), { force: true });
-    }
-    console.log(relative(process.cwd(), join(output, filename)), size, entry.sha256);
+    await writeCatalog(output, release, key);
+    console.log(relative(process.cwd(), join(output, archiveName)), size, entry.sha256);
 } finally {
     await rm(stage, { recursive: true, force: true });
 }

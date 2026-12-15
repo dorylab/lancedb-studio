@@ -16,30 +16,61 @@ async function server(handler) {
 
 const tmp = await mkdtemp(join(tmpdir(), 'studio-ui-'));
 const connection = await driver.open({ directory: await createFixture(tmp, 'data', 0) });
-const root = resolve('frontend/out');
+const root = resolve(process.env.STUDIO_TEST_OUT || 'frontend/out');
+const manifest = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
+const web = process.platform === 'linux' || Boolean(process.env.STUDIO_TEST_OUT);
+const prefix = web ? '/dory-app/' + manifest.id + '/' + (process.env.STUDIO_VERSION || manifest.version) : '';
 const contentTypes = { '.html': 'text/html;charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
-const assets = await server(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
-    const file = join(root, pathname, pathname.endsWith('/') ? 'index.html' : '');
+async function serveAssets(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    if (!url.pathname.startsWith(prefix + '/')) return res.writeHead(404).end();
+    const pathname = url.pathname.slice(prefix.length);
+    const file = join(root, pathname, extname(pathname) ? '' : 'index.html');
     try {
         if (!file.startsWith(root + sep)) throw new Error();
         const data = await readFile(file);
         res.setHeader('Content-Type', contentTypes[extname(file)]);
+        if (web) {
+            const source = 'http://' + req.headers.host + prefix + '/';
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.setHeader('Referrer-Policy', 'no-referrer');
+            res.setHeader(
+                'Content-Security-Policy',
+                [
+                    'sandbox allow-scripts',
+                    "default-src 'none'",
+                    "frame-ancestors 'self'",
+                    "base-uri 'none'",
+                    "form-action 'none'",
+                    "script-src 'unsafe-inline' " + source,
+                    "style-src 'unsafe-inline' " + source,
+                    'img-src data: blob: ' + source,
+                    'font-src data: ' + source,
+                ].join('; '),
+            );
+            if (extname(file) !== '.html') res.setHeader('Access-Control-Allow-Origin', '*');
+        }
         res.end(data);
     } catch {
         res.writeHead(404).end();
     }
-});
+}
+const assets = web ? null : await server(serveAssets);
 const host = await server((req, res) => {
+    if (web && req.url !== '/') return serveAssets(req, res);
+    const sandbox = web ? 'allow-scripts' : 'allow-scripts allow-same-origin';
     res.setHeader('Content-Type', 'text/html');
     res.end(
-        '<!doctype html><style>body{margin:0}iframe{border:none;width:100vw;height:100vh;display:block}</style><iframe sandbox="allow-scripts allow-same-origin"></iframe>',
+        `<!doctype html><style>body{margin:0}iframe{border:none;width:100vw;height:100vh;display:block}</style><iframe sandbox="${sandbox}"></iframe>`,
     );
 });
 
 let browser;
 try {
-    browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
+    browser = await chromium.launch({
+        channel: process.env.CHROME_CHANNEL,
+        headless: true,
+    });
     const captureMedia = process.argv.includes('--capture-media');
     const page = await browser.newPage({ viewport: { width: 1240, height: 780 }, deviceScaleFactor: captureMedia ? 2 : 1 });
     page.setDefaultTimeout(8000);
@@ -50,67 +81,88 @@ try {
         return connection[method](params);
     });
     await page.goto(host.origin);
-    await page.evaluate((origin) => {
-        const frame = document.querySelector('iframe');
-        const states = new Map();
-        let ctx = {
-            connectionId: 'app_example',
-            name: 'Product Library',
-            theme: 'light',
-            themeTokens: {
-                '--primary': '#5ea500',
-                '--primary-foreground': '#f7fee7',
-                '--accent': '#eeeeee',
-                '--sidebar': '#f6f7f8',
-                '--radius': '10px',
-                '--app-font-size': '17px',
-            },
-            locale: 'en',
-            mode: 'composed',
-            state: {},
-        };
-        // The host owns navigation, sharing only the active table across views.
-        window.openStudio = (view, options = {}) => {
-            const table = options.state?.table ?? ctx.state.table;
-            const previous = states.get(view);
-            const state = previous?.table === table ? previous : { table };
-            ctx = { ...ctx, ...options, viewId: view, state: { ...state, ...options.state } };
-            frame.src = view === 'explorer' ? 'about:blank' : origin + '/' + view + '/';
-        };
-        window.currentState = () => ctx.state;
-        window.addEventListener('message', (event) => {
-            if (event.source !== frame.contentWindow || event.origin !== origin || event.data.type !== 'dory:hello') return;
-            const session = ctx;
-            const { port1, port2 } = new MessageChannel();
-            window.theme = (theme, themeTokens) => {
-                Object.assign(session, { theme, themeTokens });
-                port1.postMessage({ type: 'theme', theme, themeTokens });
+    await page.evaluate(
+        ({ origin, prefix }) => {
+            let nonce;
+            const frame = document.querySelector('iframe');
+            const states = new Map();
+            let ctx = {
+                connectionId: 'app_example',
+                name: 'Product Library',
+                theme: 'light',
+                themeTokens: {
+                    '--primary': '#5ea500',
+                    '--primary-foreground': '#f7fee7',
+                    '--accent': '#eeeeee',
+                    '--sidebar': '#f6f7f8',
+                    '--radius': '10px',
+                    '--app-font-size': '17px',
+                },
+                locale: 'en',
+                mode: 'composed',
+                state: {},
             };
-            port1.onmessage = async ({ data: { id, method, params } }) => {
-                try {
-                    let result;
-                    if (method === 'getContext') result = session;
-                    else if (method === 'saveViewState') {
-                        session.state = params.state;
-                        states.set(session.viewId, session.state);
-                    } else if (method !== 'ready') result = await window.callDriver(method, params);
-                    port1.postMessage({ id, result });
-                } catch (error) {
-                    port1.postMessage({ id, error: error.message });
+            // The host owns navigation, sharing only the active table across views.
+            window.openStudio = (view, options = {}) => {
+                const table = options.state?.table ?? ctx.state.table;
+                const previous = states.get(view);
+                const state = previous?.table === table ? previous : { table };
+                ctx = { ...ctx, ...options, viewId: view, state: { ...state, ...options.state } };
+                nonce = prefix ? crypto.randomUUID() : '';
+                const suffix = prefix ? '#dory-nonce=' + nonce : '/';
+                frame.src = view === 'explorer' ? 'about:blank' : origin + prefix + '/' + view + suffix;
+            };
+            window.currentState = () => ctx.state;
+            window.addEventListener('message', (event) => {
+                if (event.source !== frame.contentWindow || event.data?.type !== 'dory:hello' || event.data.hostApi !== 1) return;
+                if (prefix) {
+                    if (event.origin !== 'null' || !nonce || event.data.nonce !== nonce || event.ports.length !== 1) return;
+                    nonce = '';
+                } else if (event.origin !== origin) return;
+                const session = ctx;
+                const port1 = prefix ? event.ports[0] : connectDesktop();
+                function connectDesktop() {
+                    const channel = new MessageChannel();
+                    frame.contentWindow.postMessage({ type: 'dory:connect', hostApi: 1 }, origin, [channel.port2]);
+                    return channel.port1;
                 }
-            };
-            frame.contentWindow.postMessage({ type: 'dory:connect', hostApi: 1 }, origin, [port2]);
-        });
-        openStudio('datasets');
-    }, assets.origin);
+                window.theme = (theme, themeTokens) => {
+                    Object.assign(session, { theme, themeTokens });
+                    port1.postMessage({ type: 'theme', theme, themeTokens });
+                };
+                port1.onmessage = async ({ data: { id, method, params } }) => {
+                    try {
+                        let result;
+                        if (method === 'getContext') result = session;
+                        else if (method === 'saveViewState') {
+                            session.state = params.state;
+                            states.set(session.viewId, session.state);
+                        } else if (method !== 'ready') result = await window.callDriver(method, params);
+                        port1.postMessage({ id, result });
+                    } catch (error) {
+                        port1.postMessage({ id, error: error.message });
+                    }
+                };
+            });
+            openStudio('datasets');
+        },
+        { origin: assets?.origin ?? host.origin, prefix },
+    );
     const frame = page.frameLocator('iframe');
     const preview = async (name) => {
         await page.mouse.move(0, 0);
-        await frame
-            .locator('img:visible')
-            .evaluateAll((images) =>
-                Promise.all(images.filter((img) => img.getBoundingClientRect().top < innerHeight).map((img) => img.decode())),
-            );
+        await expect
+            .poll(() =>
+                frame.locator('img:visible').evaluateAll((images) => {
+                    return images.every((img) => {
+                        const box = img.getBoundingClientRect();
+                        if (box.top >= innerHeight || box.bottom <= 0) return true;
+                        img.loading = 'eager';
+                        return img.complete && img.naturalWidth > 0;
+                    });
+                }),
+            )
+            .toBe(true);
         const path = join(captureMedia ? 'assets' : '.tmp', 'studio-' + name + '.png');
         await page.screenshot({ path, animations: 'disabled' });
     };
@@ -216,6 +268,13 @@ try {
     await expect(frame.locator('.details')).toContainText('Product 055');
     await expect(filter).toHaveValue('prod');
     await expect(gallery).toHaveJSProperty('scrollTop', 320);
+    // The desktop sidebar may still be expanding after a cold start. Relayout
+    // must not overwrite the offset restored by Studio.
+    for (const width of [1200, 1240]) {
+        await page.setViewportSize({ width, height: 780 });
+        await gallery.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await expect(gallery).toHaveJSProperty('scrollTop', 320);
+    }
     await filter.fill('');
     await click('Close');
     await click('Table');
@@ -265,11 +324,11 @@ try {
     await click('categories');
     await expect(frame.locator('tbody tr')).toHaveCount(1);
     assert.deepEqual(errors, []);
-    console.log('Passed UI smoke test with two origins, the Dory SDK and a real LanceDB database.');
+    console.log('Passed UI smoke test with a real database and the Dory SDK in', web ? 'an opaque web frame' : 'a desktop frame');
 } finally {
     await browser?.close();
     host.close();
-    assets.close();
+    assets?.close();
     await connection.close();
     await rm(tmp, { recursive: true, force: true });
 }

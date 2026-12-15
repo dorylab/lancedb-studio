@@ -9,6 +9,7 @@ import { basename, join, relative } from 'node:path';
 import { catalogSchema, manifestSchema } from '@dory/app-protocol';
 import { extract } from 'tar';
 import { createFixture } from '../fixtures/create.cjs';
+import { currentTarget, filename } from '../scripts/platform.mjs';
 
 async function contentDigest(root) {
     const files = (await readdir(root, { recursive: true, withFileTypes: true }))
@@ -29,7 +30,7 @@ const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const key = join(work, 'release.pem');
 try {
     await writeFile(key, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
-    const version = '0.0.99';
+    const version = process.env.STUDIO_VERSION || JSON.parse(await readFile('dory.manifest.json', 'utf8')).version;
     for (const mode of ['composed', 'full']) {
         // Exercise the production default and the explicit compatibility fixture in isolated output directories.
         const options = mode === 'full' ? ['--mode', mode] : [];
@@ -58,6 +59,8 @@ async function verifyPackage(dir, mode) {
         revision,
     } = catalogSchema.parse(JSON.parse(json));
     assert.equal(basename(entry.screenshot), 'studio.png');
+    assert.equal(entry.platform + '-' + entry.arch, currentTarget());
+    assert.equal(basename(entry.url), filename(entry.version, currentTarget()));
     const file = join(dir, basename(entry.url));
     assert.equal((await stat(file)).size, entry.size);
     const hash = createHash('sha256');
@@ -72,6 +75,7 @@ async function verifyPackage(dir, mode) {
             if (
                 !['Directory', 'File'].includes(item.type) ||
                 name.startsWith('/') ||
+                item.size > 384 * 1024 * 1024 ||
                 name.split('/').some((part) => part.startsWith('.')) ||
                 /node_modules\/(playwright|openai|@huggingface|typescript|next)\//.test(name)
             )
@@ -101,15 +105,41 @@ async function verifyPackage(dir, mode) {
     await writeFile(join(root, 'assets/icon.png'), 'tampered');
     assert.notEqual(await contentDigest(root), entry.contentSha256);
     const config = { directory: await createFixture(root, 'Fixture', 0) };
+    const before = await contentDigest(config.directory);
     await driver.test(config);
     const connection = await driver.open(config);
     try {
-        const page = await connection.scan({ table: 'products' });
-        assert.equal(page.rows.length, 50);
-        assert.equal(page.total, 123);
+        const table = 'products';
+        const ids = [];
+        for (const expected of [50, 50, 23]) {
+            const page = await connection.scan({ table, offset: ids.length });
+            assert.equal(page.rows.length, expected);
+            assert.equal(page.total, 123);
+            if (ids.length === 0) assert.match(page.rows[0].thumbnail, /^data:image\/png;base64,/);
+            ids.push(...page.rows.map((row) => row.id));
+        }
+        assert.deepEqual(
+            ids,
+            Array.from({ length: 123 }, (_, i) => i + 1),
+        );
+        const hits = await connection.invoke({ method: 'searchSimilar', args: { table, recordId: 1 } });
+        assert.deepEqual(
+            hits.map((hit) => hit.row.id),
+            ids.slice(1, 11),
+        );
+        assert.deepEqual(
+            hits.map((hit) => hit.distance),
+            [1, 4, 9, 16, 25, 36, 49, 64, 81, 100],
+        );
+        const history = await connection.invoke({ method: 'listVersions', args: { table } });
+        assert.deepEqual(
+            history.map((version) => version.version),
+            [1, 2],
+        );
     } finally {
         await connection.close();
     }
+    assert.equal(await contentDigest(config.directory), before);
     console.log('Verified catalog signature, archive, tamper detection, packaged driver and workspace for mode', mode);
 }
 

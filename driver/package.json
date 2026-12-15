@@ -1,11 +1,10 @@
 {
     "name": "lancedb-studio-driver",
     "private": true,
-    "version": "0.1.8",
+    "version": "0.2.0",
     "main": "index.cjs",
     "dependencies": {
         "@lancedb/lancedb": "0.42.1",
-        "@lancedb/lancedb-darwin-arm64": "0.42.1",
         "apache-arrow": "21.1.0"
     }
 }

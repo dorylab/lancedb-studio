@@ -20,8 +20,8 @@ if (key.asymmetricKeyType !== 'ed25519' || !verify(null, raw, createPublicKey(ke
 const { revision, apps } = catalogSchema.parse(JSON.parse(raw));
 const manifest = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
 const [entry] = apps;
-if (apps.length !== 1 || entry.id !== manifest.id || entry.publisher !== manifest.publisher) {
+if (!entry || apps.some((app) => app.id !== manifest.id || app.publisher !== manifest.publisher || app.version !== entry.version)) {
     throw new Error('Expected a single LanceDB Studio release. Merge media-entry.json separately for a shared catalog.');
 }
-await writeMedia(resolve(values.output), entry, revision, key);
+await writeMedia(resolve(values.output), apps, revision, key);
 console.log('Wrote App Center media for', entry.id, entry.version, 'at catalog revision', revision);

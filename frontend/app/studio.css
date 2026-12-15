@@ -280,6 +280,8 @@ header {
 }
 .scroller {
     overflow: auto;
+    /* The view restores its own offset. Host sidebar transitions can reflow the grid after mount. */
+    overflow-anchor: none;
     flex: 1;
     min-height: 0;
 }

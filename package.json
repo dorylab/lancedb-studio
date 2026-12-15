@@ -1,17 +1,19 @@
 {
     "name": "lancedb-studio",
     "private": true,
-    "version": "0.1.8",
+    "version": "0.2.0",
     "scripts": {
         "build": "npm --prefix frontend run build",
         "fixtures": "node fixtures/create.cjs",
-        "test": "node --test driver/*.test.cjs",
+        "test": "node --test driver/*.test.cjs tests/*.test.mjs",
         "pack:app": "node scripts/pack.mjs",
         "pack:media": "node scripts/pack-media.mjs",
         "capture:media": "node tests/ui.mjs --capture-media",
         "test:ui": "node tests/ui.mjs",
         "typecheck": "npm --prefix frontend run typecheck",
-        "test:release": "node tests/release.mjs"
+        "test:release": "node tests/release.mjs",
+        "setup:driver": "node scripts/platform.mjs",
+        "pack:catalog": "node scripts/pack-catalog.mjs"
     },
     "devDependencies": {
         "@dory/app-protocol": "file:vendor/dory-app-protocol-0.1.0.tgz",
