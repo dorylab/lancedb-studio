@@ -28,14 +28,15 @@ Run `npm run fixtures` for two fresh databases under `.tmp/fixtures/A` and `.tmp
 - `dory.manifest.json` targets Dory Host API 1. Only the Node driver reads the selected path. It verifies existing local tables before connecting, pins a version on the first read of each table and releases handles on close. Reconnect to pick up writes from other tools.
 - `scan` defaults to 50 records, stops at 200 records or the message size limit and accepts projected fields. Pass the returned `nextOffset` to continue. Embedded PNG, JPEG, GIF and WebP bytes can be viewed locally. Large binaries and long vectors use a compact placeholder until their record is selected. The UI never downloads external images.
 - `searchSimilar` takes a table and either a zero-based record offset or an existing ID in the id field. It uses a fixed-size floating-point vector, excludes the selected row by its internal ID and returns up to ten matches with squared L2 distance. No models, cloud access or API keys are needed. `listVersions` returns version IDs, timestamps and available row counts.
+- The Dory App SDK applies the host’s theme variables to the document root. Changes to the primary color and light or dark mode restyle the resource panel, records, gallery, details and version history in place. Older hosts that send only the mode use Studio’s fallback palette.
 - Dory provides a session-bound MessageChannel. The frontend has no Electron preload, file picker or native dependencies. Studio reports the active table via `workspace.saveViewState` as soon as the first table loads or the selection changes. Dory shares the table across views within the connection. Each view keeps its own table filter. Datasets also saves page cursors, the selected record, layout and scroll position. Closing the app disposes the channel and cancels outstanding requests.
 
 ## Build independent releases
 
 ```sh
 npm run pack:app
-npm run pack:app -- --version 0.1.6 --key "$CATALOG_KEY_PATH" --revision 7 \
-    --changelog 'Use the Dory sidebar to switch views and resume browsing the same table.'
+npm run pack:app -- --version 0.1.7 --key "$CATALOG_KEY_PATH" --revision 7 \
+    --changelog 'Studio follows Dory theme changes while you browse.'
 ```
 
 Build the site first. Release packages use the `composed` mode and menu order from `dory.manifest.json`. For a legacy manifest fixture, run `npm run pack:app -- --mode full --output .tmp/compat`. Both modes use the same frontend. Updating Studio through App Center keeps the app and driver identifiers stable so existing connections continue to work.

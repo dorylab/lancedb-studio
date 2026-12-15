@@ -1,14 +1,14 @@
 {
     "name": "lancedb-studio-frontend",
     "private": true,
-    "version": "0.1.6",
+    "version": "0.1.7",
     "scripts": {
         "build": "next build",
         "dev": "next dev",
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
-        "@dory/app-sdk": "file:../vendor/dory-app-sdk-0.1.0.tgz",
+        "@dory/app-sdk": "file:../vendor/dory-app-sdk-0.1.1.tgz",
         "@tanstack/react-query": "5.108.7",
         "lucide-react": "1.91.0",
         "next": "16.5.0",

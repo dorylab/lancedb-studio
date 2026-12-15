@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "id": "dory.lancedb-studio",
     "name": "LanceDB Studio",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "publisher": "dorylab",
     "hostApi": 1,
     "driver": {

@@ -45,7 +45,7 @@ for (const address of [url, screenshot]) {
 }
 const changelog =
     values.changelog ||
-    'Switch between Datasets, Versions and Explorer in the Dory sidebar. Return to the same table and resume browsing your gallery.';
+    'Studio follows the Dory theme, including live changes to the accent color and light or dark mode, without leaving your current record.';
 if (changelog.length > 3000) throw new Error('Shorten the changelog to 3000 characters');
 const output = resolve(values.output, version, mode);
 await mkdir(output, { recursive: true });

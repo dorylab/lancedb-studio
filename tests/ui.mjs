@@ -52,7 +52,22 @@ try {
     await page.evaluate((origin) => {
         const frame = document.querySelector('iframe');
         const states = new Map();
-        let ctx = { connectionId: 'app_example', name: 'Product Library', theme: 'light', locale: 'en', mode: 'composed', state: {} };
+        let ctx = {
+            connectionId: 'app_example',
+            name: 'Product Library',
+            theme: 'light',
+            themeTokens: {
+                '--primary': '#5ea500',
+                '--primary-foreground': '#f7fee7',
+                '--accent': '#eeeeee',
+                '--sidebar': '#f6f7f8',
+                '--radius': '10px',
+                '--app-font-size': '17px',
+            },
+            locale: 'en',
+            mode: 'composed',
+            state: {},
+        };
         // The host owns navigation, sharing only the active table across views.
         window.openStudio = (view, options = {}) => {
             const table = options.state?.table ?? ctx.state.table;
@@ -66,7 +81,10 @@ try {
             if (event.source !== frame.contentWindow || event.origin !== origin || event.data.type !== 'dory:hello') return;
             const session = ctx;
             const { port1, port2 } = new MessageChannel();
-            window.theme = (theme) => port1.postMessage({ type: 'theme', theme });
+            window.theme = (theme, themeTokens) => {
+                Object.assign(session, { theme, themeTokens });
+                port1.postMessage({ type: 'theme', theme, themeTokens });
+            };
             port1.onmessage = async ({ data: { id, method, params } }) => {
                 try {
                     let result;
@@ -100,6 +118,21 @@ try {
     };
     await expect.poll(currentTable).toBe('categories');
     await checkResourcePanel();
+    const primaryButton = frame.locator('.details button.primary');
+    const selectedTable = frame.locator('.tables button[aria-pressed="true"]');
+    const selectionColor = () => selectedTable.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await expect(frame.locator('.rail')).toHaveCSS('background-color', 'rgb(246, 247, 248)');
+    await expect(frame.locator('html')).toHaveCSS('font-size', '17px');
+    await click('Record 1');
+    await expect(primaryButton).toHaveCSS('background-color', 'rgb(94, 165, 0)');
+    await expect(primaryButton).toHaveCSS('color', 'rgb(247, 254, 231)');
+    const initialHighlight = await selectionColor();
+    assert.notEqual(initialHighlight, 'rgb(238, 238, 238)');
+    await expect(rows.first()).toHaveCSS('background-color', initialHighlight);
+    await page.evaluate(() =>
+        theme('light', { '--primary': '#5ea500', '--primary-foreground': '#f7fee7', '--accent': '#eeeeee', '--app-font-size': '16px' }),
+    );
+    await expect(frame.locator('html')).toHaveCSS('font-size', '16px');
     await click('products');
     await expect.poll(currentTable).toBe('products');
     await expect(rows).toHaveCount(50);
@@ -114,18 +147,53 @@ try {
     await click('Find similar');
     await expect(frame.locator('ol li')).toHaveCount(10);
     await expect(frame.locator('ol li').first().locator('img')).toHaveJSProperty('naturalWidth', 96);
+    await page.mouse.move(0, 0);
     await page.screenshot({ path: '.tmp/studio-catalog.png' });
     await filter.fill('prod');
     await expect(frame.locator('.tables button')).toHaveCount(1);
     const gallery = frame.locator('.panel .scroller');
     await gallery.evaluate((el) => (el.scrollTop = 320));
     await expect.poll(() => page.evaluate(() => currentState().scroll)).toBe(320);
+
+    // A palette change within light mode must reach mounted content without resetting the open record.
+    const selectedTile = frame.locator('.gallery button[aria-pressed="true"]');
+    await expect(selectedTile).toHaveCSS('border-color', 'rgb(94, 165, 0)');
+    await page.evaluate(() => theme('light', { '--primary': '#b45309', '--accent': '#eeeeee', '--radius': '0px' }));
+    await expect(selectedTile).toHaveCSS('border-color', 'rgb(180, 83, 9)');
+    await expect(selectedTile).toHaveCSS('border-radius', '0px');
+    await expect(primaryButton).toHaveCSS('background-color', 'rgb(180, 83, 9)');
+    assert.notEqual(await selectionColor(), initialHighlight);
+    await expect(selectedTile).toHaveCSS('background-color', await selectionColor());
+    await page.evaluate(() =>
+        theme('dark', {
+            '--primary': '#facc15',
+            '--primary-foreground': '#161616',
+            '--background': '#101010',
+            '--foreground': '#eeeeee',
+            '--app-font-size': '16px',
+            '--radius': '10px',
+        }),
+    );
+    await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+    await expect(primaryButton).toHaveCSS('background-color', 'rgb(250, 204, 21)');
+    await expect(primaryButton).toHaveCSS('color', 'rgb(22, 22, 22)');
+    await expect(selectedTile).toHaveCSS('border-radius', '9px');
+    await expect(frame.locator('.details')).toContainText('Product 055');
+    await expect(frame.locator('ol li')).toHaveCount(10);
+    await expect(filter).toHaveValue('prod');
+    await expect(gallery).toHaveJSProperty('scrollTop', 320);
+
     await openView('versions');
     await expect(frame.getByRole('heading', { name: 'Versions' })).toBeVisible();
     await checkResourcePanel();
     await expect(frame.locator('header .path')).toHaveText('products');
     await expect(frame.locator('tbody tr')).toHaveCount(2);
     await expect(frame.locator('tbody tr').first()).toContainText('123');
+    await expect(frame.locator('.badge')).toHaveCSS('background-color', await selectionColor());
+    await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+    await page.evaluate(() => theme('light', { '--primary': '#5ea500' }));
+    await expect(frame.locator('.badge')).toHaveCSS('background-color', initialHighlight);
     await openView('explorer');
     assert.equal(await currentTable(), 'products');
     await openView('datasets');
@@ -149,7 +217,8 @@ try {
     await expect(frame.locator('ol li')).toHaveCount(10);
     await expect(frame.locator('ol li code')).toHaveText(['1', '4', '9', '16', '25', '36', '49', '64', '81', '100']);
     await page.screenshot({ path: '.tmp/studio-gallery.png' });
-    await page.evaluate(() => openStudio('versions', { mode: 'full' }));
+    // Old hosts still send only the light/dark mode.
+    await page.evaluate(() => openStudio('versions', { mode: 'full', themeTokens: undefined }));
     await expect(frame.getByRole('heading', { name: 'Versions' })).toBeVisible();
     await checkResourcePanel();
     await click('categories');
