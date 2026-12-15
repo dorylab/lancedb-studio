@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, createPrivateKey, sign } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { access, cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { create } from 'tar';
 import { manifestSchema, catalogSchema } from '@dory/app-protocol';
@@ -53,6 +53,12 @@ const output = resolve('dist', version, mode);
 await mkdir(output, { recursive: true });
 const stage = await mkdtemp(join(output, 'stage-'));
 
+async function sha256(file) {
+    const digest = createHash('sha256');
+    for await (const bytes of createReadStream(file, { highWaterMark: 1024 * 1024 })) digest.update(bytes);
+    return digest.digest('hex');
+}
+
 async function copyFiles(path) {
     await cp(path, join(stage, path), {
         recursive: true,
@@ -87,10 +93,16 @@ try {
         execFileSync('/usr/bin/codesign', ['--verify', '--strict', native]);
     }
     await writeFile(join(stage, 'dory.manifest.json'), JSON.stringify(manifest, null, 4) + '\n');
-    const entries = (await readdir(stage)).sort();
-    for (const filename of await readdir(stage, { recursive: true })) {
-        const info = await lstat(join(stage, filename));
-        if (!info.isDirectory() && !info.isFile()) throw new Error('Unexpected non-regular file in archive');
+    // Use the same sorted list for the archive and the signed digest of its extracted files.
+    const entries = [];
+    const content = createHash('sha256');
+    for (const name of (await readdir(stage, { recursive: true })).map((path) => path.split(sep).join('/')).sort()) {
+        const file = join(stage, name);
+        const info = await lstat(file);
+        if (!info.isDirectory() && (!info.isFile() || info.nlink !== 1)) throw new Error('Unexpected link or non-regular file in archive');
+        if (name.split('/').some((part) => part.startsWith('.'))) continue;
+        entries.push(name);
+        if (info.isFile()) content.update(JSON.stringify([name, await sha256(file)]) + '\n');
     }
     const archive = join(stage, filename);
     await create(
@@ -101,14 +113,12 @@ try {
             portable: true,
             noMtime: true,
             strict: true,
-            filter: (name) => !name.split('/').some((part) => part.startsWith('.')),
+            noDirRecurse: true,
         },
         entries,
     );
     const size = (await stat(archive)).size;
     if (size > 256 * 1024 * 1024) throw new Error('Archive exceeds the App Center limit');
-    const digest = createHash('sha256');
-    for await (const bytes of createReadStream(archive)) digest.update(bytes);
     const entry = {
         id: manifest.id,
         name: manifest.name,
@@ -119,7 +129,8 @@ try {
         hostApi: manifest.hostApi,
         driverName: manifest.driver.name,
         size,
-        sha256: digest.digest('hex'),
+        sha256: await sha256(archive),
+        contentSha256: content.digest('hex'),
         url,
         description: 'Read-only dataset gallery, similarity search and version history for local LanceDB databases.',
         changelog,
