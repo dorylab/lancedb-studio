@@ -86,8 +86,12 @@ jobs:
                   path: |
                       dist/*/*/*.doryapp
                       dist/*/*/studio.png
+                      dist/*/*/studio-*.png
                       dist/*/*/catalog.json
                       dist/*/*/catalog.json.sig
+                      dist/*/*/catalog-media.json
+                      dist/*/*/catalog-media.json.sig
                       dist/*/*/entry.json
+                      dist/*/*/media-entry.json
                   if-no-files-found: error
                   compression-level: 0

@@ -6,6 +6,7 @@ import { basename, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { create } from 'tar';
 import { manifestSchema, catalogSchema } from '@dory/app-protocol';
+import { writeMedia } from './media.mjs';
 
 const { values } = parseArgs({
     options: {
@@ -137,6 +138,7 @@ try {
     await rename(archive, join(output, filename));
     await cp(join(stage, 'assets/studio.png'), join(output, 'studio.png'));
     await writeFile(join(output, 'entry.json'), JSON.stringify(entry, null, 4) + '\n');
+    await writeMedia(output, entry, release.revision, key);
     if (key) {
         const catalog = Buffer.from(JSON.stringify(release, null, 4) + '\n');
         await writeFile(join(output, 'catalog.json.sig'), sign(null, catalog, key).toString('base64'));

@@ -40,7 +40,8 @@ const host = await server((req, res) => {
 let browser;
 try {
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
-    const page = await browser.newPage({ viewport: { width: 1240, height: 780 } });
+    const captureMedia = process.argv.includes('--capture-media');
+    const page = await browser.newPage({ viewport: { width: 1240, height: 780 }, deviceScaleFactor: captureMedia ? 2 : 1 });
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -103,6 +104,16 @@ try {
         openStudio('datasets');
     }, assets.origin);
     const frame = page.frameLocator('iframe');
+    const preview = async (name) => {
+        await page.mouse.move(0, 0);
+        await frame
+            .locator('img:visible')
+            .evaluateAll((images) =>
+                Promise.all(images.filter((img) => img.getBoundingClientRect().top < innerHeight).map((img) => img.decode())),
+            );
+        const path = join(captureMedia ? 'assets' : '.tmp', 'studio-' + name + '.png');
+        await page.screenshot({ path, animations: 'disabled' });
+    };
     const click = async (name) => frame.getByRole('button', { name, exact: true }).click();
     const rows = frame.locator('[data-studio-row]');
     const filter = frame.getByRole('textbox', { name: 'Filter tables' });
@@ -143,12 +154,15 @@ try {
     await expect(rows.first()).toContainText('Product 051');
     await page.context().setOffline(false);
     await click('Gallery');
+    await frame.getByText('Product 056', { exact: true }).click();
+    await expect(frame.locator('.details')).toContainText('Product 056');
+    await expect(frame.locator('.details img').first()).toHaveJSProperty('naturalWidth', 96);
+    await preview('gallery');
     await frame.getByText('Product 055', { exact: true }).click();
     await click('Find similar');
     await expect(frame.locator('ol li')).toHaveCount(10);
     await expect(frame.locator('ol li').first().locator('img')).toHaveJSProperty('naturalWidth', 96);
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: '.tmp/studio-catalog.png' });
+    await preview('similar');
     await filter.fill('prod');
     await expect(frame.locator('.tables button')).toHaveCount(1);
     const gallery = frame.locator('.panel .scroller');
@@ -194,6 +208,7 @@ try {
     await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
     await page.evaluate(() => theme('light', { '--primary': '#5ea500' }));
     await expect(frame.locator('.badge')).toHaveCSS('background-color', initialHighlight);
+    await preview('versions');
     await openView('explorer');
     assert.equal(await currentTable(), 'products');
     await openView('datasets');
@@ -216,7 +231,7 @@ try {
     await click('Find similar');
     await expect(frame.locator('ol li')).toHaveCount(10);
     await expect(frame.locator('ol li code')).toHaveText(['1', '4', '9', '16', '25', '36', '49', '64', '81', '100']);
-    await page.screenshot({ path: '.tmp/studio-gallery.png' });
+    await page.screenshot({ path: '.tmp/studio-top10.png' });
     // Old hosts still send only the light/dark mode.
     await page.evaluate(() => openStudio('versions', { mode: 'full', themeTokens: undefined }));
     await expect(frame.getByRole('heading', { name: 'Versions' })).toBeVisible();
@@ -234,7 +249,10 @@ try {
     await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
     await click('Close');
     await click('Table');
-    await page.screenshot({ path: '.tmp/studio-table-dark.png' });
+    await click('Next page');
+    await expect(rows.first()).toContainText('Product 051');
+    await expect(rows.first().locator('img')).toHaveJSProperty('naturalWidth', 96);
+    await preview('table');
     await click('categories');
     await click('Record 1');
     await expect(frame.getByText('This table has no vector field.')).toBeVisible();

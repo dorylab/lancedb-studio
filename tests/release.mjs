@@ -53,7 +53,10 @@ async function verifyPackage(dir, mode) {
     const sig = Buffer.from(await readFile(join(dir, 'catalog.json.sig'), 'utf8'), 'base64');
     assert.ok(verify(null, json, publicKey, sig));
     assert.ok(!verify(null, json.subarray(1), publicKey, sig));
-    const [entry] = catalogSchema.parse(JSON.parse(json)).apps;
+    const {
+        apps: [entry],
+        revision,
+    } = catalogSchema.parse(JSON.parse(json));
     assert.equal(basename(entry.screenshot), 'studio.png');
     const file = join(dir, basename(entry.url));
     assert.equal((await stat(file)).size, entry.size);
@@ -86,6 +89,7 @@ async function verifyPackage(dir, mode) {
     const width = icon.readUInt32BE(16);
     assert.ok(width > 0 && width <= 256);
     assert.equal(icon.readUInt32BE(20), width);
+    await verifyMedia(dir, entry, revision, icon);
     const manifest = manifestSchema.parse(JSON.parse(await readFile(join(root, 'dory.manifest.json'), 'utf8')));
     assert.equal(manifest.workspace.mode, mode);
     assert.equal(manifest.workspace.defaultView, 'datasets');
@@ -107,4 +111,44 @@ async function verifyPackage(dir, mode) {
         await connection.close();
     }
     console.log('Verified catalog signature, archive, tamper detection, packaged driver and workspace for mode', mode);
+}
+
+async function verifyMedia(dir, entry, revision, icon) {
+    const index = await readFile(join(dir, 'catalog-media.json'));
+    const signature = Buffer.from(await readFile(join(dir, 'catalog-media.json.sig'), 'utf8'), 'base64');
+    assert.ok(verify(null, index, publicKey, signature));
+    assert.ok(!verify(null, index.subarray(1), publicKey, signature));
+    const files = ['studio-gallery.png', 'studio-table.png', 'studio-similar.png', 'studio-versions.png'];
+    const media = {
+        id: entry.id,
+        sha256: entry.sha256,
+        icon: icon.toString('base64'),
+        screenshots: files.map((name) => new URL(name, entry.screenshot).href),
+    };
+    assert.deepEqual(JSON.parse(index), { schemaVersion: 1, revision, apps: [media] });
+    assert.deepEqual(JSON.parse(await readFile(join(dir, 'media-entry.json'))), media);
+    const digests = new Set();
+    for (const file of files) {
+        const bytes = await readFile(join(dir, file));
+        assert.deepEqual(bytes, await readFile(join('assets', file)));
+        assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+        digests.add(createHash('sha256').update(bytes).digest('hex'));
+    }
+    assert.equal(digests.size, files.length);
+
+    // Generate media for an existing signed release without access to its package.
+    const output = join(dir, 'media-only');
+    const source = join(dir, 'original-catalog.json');
+    const original = await readFile(join(dir, 'catalog.json'));
+    await writeFile(source, original);
+    await writeFile(source + '.sig', await readFile(join(dir, 'catalog.json.sig')));
+    const args = ['scripts/pack-media.mjs', '--catalog', source, '--key', key, '--output', output];
+    execFileSync(process.execPath, args);
+    assert.deepEqual(await readFile(source), original);
+    assert.deepEqual((await readdir(output)).sort(), [...files, 'media-entry.json', 'catalog-media.json', 'catalog-media.json.sig'].sort());
+    assert.deepEqual(await readFile(join(output, 'catalog-media.json')), index);
+    assert.equal(await readFile(join(output, 'catalog-media.json.sig'), 'utf8'), signature.toString('base64'));
+    await writeFile(source, Buffer.concat([original, Buffer.from(' ')]));
+    assert.throws(() => execFileSync(process.execPath, args, { stdio: 'pipe' }), /Invalid catalog signature/);
+    console.log('Verified four App Center screenshots, media signature and media-only signing for revision', revision);
 }

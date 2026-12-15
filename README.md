@@ -47,6 +47,21 @@ Each build writes a gzip tar archive with the `.doryapp` extension, a catalog en
 
 The data source icon at `assets/icon.png` is the [official LanceDB documentation icon](https://docs.lancedb.com/mintlify-assets/_mintlify/favicons/lancedb-bcbb4faf/AJCI1CXWoYDPZbb4/_generated/favicon/android-chrome-192x192.png). Dory can display it offline from the signed package.
 
-The manual GitHub Actions release workflow reads the PEM from the protected release environment secret `DORY_APP_CATALOG_SIGNING_KEY` on the default branch. It uploads release artifacts to the workflow run and has read-only repository permissions. For distribution, host the reviewed archive and `studio.png` on the GitHub Release tagged `v<version>`, then serve the catalog and signature together at the host's configured endpoint. Override the two asset URLs with `--url` and `--screenshot` for another HTTPS host. Keep previous assets immutable for rollback. Use separate versions or separate test profiles for different layouts.
+The manual GitHub Actions release workflow reads the PEM from the protected release environment secret `DORY_APP_CATALOG_SIGNING_KEY` on the default branch. It uploads release artifacts to the workflow run and has read-only repository permissions. Keep previous assets immutable for rollback. Use separate versions or separate test profiles for different layouts.
 
-The package script produces a one-app catalog. A multi-app catalog publisher should incorporate `entry.json` into the complete catalog and sign its final bytes. Never replace an existing shared catalog with the single-app test fixture.
+## App Center media
+
+Run `npm run capture:media` after the static build to regenerate the four 2× previews in `assets/` from a fresh sample database. Review the gallery, table, similarity results and version history before committing them. Normal UI tests save their captures under `.tmp/`.
+
+`npm run pack:app` includes the reviewed previews in the release output. The signed `catalog-media.json` contains the PNG logo as base64 and the ordered HTTPS screenshot URLs. Its revision, app ID and package SHA-256 match the signed v1 catalog. Legacy clients still use the single `studio.png` screenshot.
+
+For an existing release, generate just the media files from the original signed catalog and its adjacent `.sig` file. This verifies the catalog with the supplied key and leaves the archive and v1 catalog unchanged.
+
+```sh
+npm run pack:media -- --catalog dist/0.1.8/composed/catalog.json \
+    --key "$CATALOG_KEY_PATH" --output .tmp/release-media
+```
+
+Host `studio-gallery.png`, `studio-table.png`, `studio-similar.png` and `studio-versions.png` alongside `studio.png` on the GitHub Release tagged `v<version>`. The archive and legacy screenshot URLs can be overridden with `--url` and `--screenshot` when packing the app. Serve `catalog-media.json` and `catalog-media.json.sig` next to `catalog.json` and `catalog.json.sig` at the catalog endpoint.
+
+The package script produces a one-app catalog. For a shared catalog, merge each app’s `entry.json` and `media-entry.json` into the respective indexes, use the same revision for both and sign each index separately. Never replace a shared catalog with a single-app fixture.
