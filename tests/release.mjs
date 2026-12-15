@@ -79,6 +79,13 @@ async function verifyPackage(dir, mode) {
     assert.equal(invalid, false);
     assert.equal(await contentDigest(root), entry.contentSha256);
     assert.deepEqual(await readFile(join(root, 'assets/studio.png')), await readFile(join(dir, 'studio.png')));
+    const icon = await readFile(join(root, 'assets/icon.png'));
+    assert.deepEqual(icon, await readFile('assets/icon.png'));
+    assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.ok(icon.length <= 32 * 1024);
+    const width = icon.readUInt32BE(16);
+    assert.ok(width > 0 && width <= 256);
+    assert.equal(icon.readUInt32BE(20), width);
     const manifest = manifestSchema.parse(JSON.parse(await readFile(join(root, 'dory.manifest.json'), 'utf8')));
     assert.equal(manifest.workspace.mode, mode);
     assert.equal(manifest.workspace.defaultView, 'datasets');
@@ -87,7 +94,7 @@ async function verifyPackage(dir, mode) {
         ['datasets', 'versions', 'explorer'],
     );
     const driver = createRequire(import.meta.url)(join(root, manifest.driver.entry));
-    await writeFile(join(root, 'assets/studio.png'), 'tampered');
+    await writeFile(join(root, 'assets/icon.png'), 'tampered');
     assert.notEqual(await contentDigest(root), entry.contentSha256);
     const config = { directory: await createFixture(root, 'Fixture', 0) };
     await driver.test(config);

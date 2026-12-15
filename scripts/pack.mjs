@@ -43,9 +43,7 @@ for (const address of [url, screenshot]) {
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password || address.length > 2048)
         throw new Error('Expected a public HTTPS URL');
 }
-const changelog =
-    values.changelog ||
-    'Studio follows the Dory theme, including live changes to the accent color and light or dark mode, without leaving your current record.';
+const changelog = values.changelog || 'LanceDB now shows its logo in the data source form, connection cards and connection switcher.';
 if (changelog.length > 3000) throw new Error('Shorten the changelog to 3000 characters');
 const output = resolve(values.output, version, mode);
 await mkdir(output, { recursive: true });
@@ -79,6 +77,7 @@ try {
         { cwd: runtime, stdio: 'inherit' },
     );
     for (const name of ['package.json', 'package-lock.json', 'node_modules/.package-lock.json']) await rm(join(runtime, name), { force: true });
+    await copyFiles('assets/icon.png');
     await copyFiles('assets/studio.png');
     await copyFiles(manifest.ui.root);
     for (const page of ['index.html', 'datasets/index.html', 'versions/index.html']) {

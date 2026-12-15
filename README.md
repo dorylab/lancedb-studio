@@ -35,15 +35,17 @@ Run `npm run fixtures` for two fresh databases under `.tmp/fixtures/A` and `.tmp
 
 ```sh
 npm run pack:app
-npm run pack:app -- --version 0.1.7 --key "$CATALOG_KEY_PATH" --revision 7 \
-    --changelog 'Studio follows Dory theme changes while you browse.'
+npm run pack:app -- --version 0.1.8 --key "$CATALOG_KEY_PATH" --revision 8 \
+    --changelog 'LanceDB now shows its logo when you choose a data source.'
 ```
 
 Build the site first. Release packages use the `composed` mode and menu order from `dory.manifest.json`. For a legacy manifest fixture, run `npm run pack:app -- --mode full --output .tmp/compat`. Both modes use the same frontend. Updating Studio through App Center keeps the app and driver identifiers stable so existing connections continue to work.
 
 Packing installs only the locked production driver dependencies in a temporary directory with lifecycle scripts, optional models and executable links disabled. The Apple Silicon native binding is a direct dependency. For a Developer ID signature on the native module, pass `--identity "$CODESIGN_IDENTITY"` on a configured Mac. This is independent from catalog signing.
 
-Each build writes a gzip tar archive with the `.doryapp` extension, a catalog entry and the screenshot under `dist/<version>/<mode>/`. The archive contains the manifest, static site, screenshot, compiled native module and JS runtime. Each entry binds the compressed bytes (`sha256`) and the sorted paths and hashes of the extracted regular files (`contentSha256`). Links are forbidden. Without a signing key the output is a staging artifact only. A private Ed25519 PEM file and a monotonically increasing catalog revision produce `catalog.json` and the detached base64 `catalog.json.sig`. Use only the approved key whose public half is trusted by the Dory build. Keep private keys outside this checkout.
+Each build writes a gzip tar archive with the `.doryapp` extension, a catalog entry and the screenshot under `dist/<version>/<mode>/`. The archive contains the manifest, static site, data source icon, screenshot, compiled native module and JS runtime. Each entry binds the compressed bytes (`sha256`) and the sorted paths and hashes of the extracted regular files (`contentSha256`). Links are forbidden. Without a signing key the output is a staging artifact only. A private Ed25519 PEM file and a monotonically increasing catalog revision produce `catalog.json` and the detached base64 `catalog.json.sig`. Use only the approved key whose public half is trusted by the Dory build. Keep private keys outside this checkout.
+
+The data source icon at `assets/icon.png` is the [official LanceDB documentation icon](https://docs.lancedb.com/mintlify-assets/_mintlify/favicons/lancedb-bcbb4faf/AJCI1CXWoYDPZbb4/_generated/favicon/android-chrome-192x192.png). Dory can display it offline from the signed package.
 
 The manual GitHub Actions release workflow reads the PEM from the protected release environment secret `DORY_APP_CATALOG_SIGNING_KEY` on the default branch. It uploads release artifacts to the workflow run and has read-only repository permissions. For distribution, host the reviewed archive and `studio.png` on the GitHub Release tagged `v<version>`, then serve the catalog and signature together at the host's configured endpoint. Override the two asset URLs with `--url` and `--screenshot` for another HTTPS host. Keep previous assets immutable for rollback. Use separate versions or separate test profiles for different layouts.
 
