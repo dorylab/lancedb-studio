@@ -1,0 +1,26 @@
+{
+    "schemaVersion": 1,
+    "id": "dory.lancedb-studio",
+    "name": "LanceDB Studio",
+    "version": "0.1.0",
+    "publisher": "dorylab",
+    "hostApi": 1,
+    "driver": {
+        "id": "lancedb",
+        "name": "LanceDB",
+        "entry": "driver/index.cjs",
+        "fields": [{ "key": "directory", "kind": "directory", "required": true }],
+        "capabilities": ["catalog.list", "schema.read", "data.scan"],
+        "methods": ["searchSimilar", "listVersions"]
+    },
+    "ui": { "root": "frontend/out", "entry": "/" },
+    "workspace": {
+        "mode": "full",
+        "defaultView": "datasets",
+        "views": [
+            { "id": "datasets", "title": "Datasets", "path": "/datasets/" },
+            { "id": "versions", "title": "Versions", "path": "/versions/" },
+            { "id": "explorer", "builtin": "dory.explorer" }
+        ]
+    }
+}

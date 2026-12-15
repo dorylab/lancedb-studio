@@ -1,6 +1,7 @@
 const { mkdir } = require('node:fs/promises');
 const path = require('node:path');
 const fromDriver = require('node:module').createRequire(path.resolve(__dirname, '../driver/package.json'));
+const { thumbnail } = require('./thumbnail.cjs');
 const db = fromDriver('@lancedb/lancedb');
 const { Schema, Field, Int32, Utf8, Binary, FixedSizeList, Float32 } = fromDriver('apache-arrow');
 
@@ -17,11 +18,10 @@ async function createFixture(root, tag, offset) {
     await mkdir(directory);
     const conn = await db.connect(directory);
     try {
-        const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XyZkAAAAASUVORK5CYII=', 'base64');
         const rows = Array.from({ length: 123 }, (_, i) => ({
             id: offset + i + 1,
             name: 'Product ' + String(offset + i + 1).padStart(3, '0'),
-            thumbnail: i === 1 ? null : i === 2 ? Buffer.from('invalid-image') : image,
+            thumbnail: i === 1 ? null : i === 2 ? Buffer.from('invalid-image') : thumbnail(i),
             vector: [i, 0, 1],
         }));
         const products = await conn.createTable('products', rows.slice(0, 100), { schema });
@@ -37,6 +37,6 @@ async function createFixture(root, tag, offset) {
 
 module.exports = { createFixture };
 if (require.main === module) {
-    const root = path.resolve(__dirname, '../.tmp/fixtures');
+    const root = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '../.tmp/fixtures');
     Promise.all([createFixture(root, 'A', 0), createFixture(root, 'B', 1000)]).then(console.log);
 }
