@@ -10,7 +10,8 @@ import { manifestSchema, catalogSchema } from '@dory/app-protocol';
 const { values } = parseArgs({
     options: {
         version: { type: 'string' },
-        mode: { type: 'string', default: 'full' },
+        mode: { type: 'string' },
+        output: { type: 'string', default: 'dist' },
         revision: { type: 'string' },
         url: { type: 'string' },
         key: { type: 'string' },
@@ -21,17 +22,12 @@ const { values } = parseArgs({
 });
 const manifest = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
 const version = values.version || manifest.version;
-const mode = values.mode;
+const mode = values.mode ?? manifest.workspace.mode;
 if (!/^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.test(version)) throw new Error('Expected a numbered release');
 if (!['full', 'composed'].includes(mode)) throw new Error('Expected full or composed layout');
 if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new Error('Build the native package on an Apple Silicon Mac');
 manifest.version = version;
 manifest.workspace.mode = mode;
-if (mode === 'composed') {
-    const [datasets, versions, explorer] = manifest.workspace.views;
-    manifest.workspace.views = [datasets, explorer, versions];
-}
-
 manifestSchema.parse(manifest);
 const revision = Number(values.revision);
 const key = values.key && createPrivateKey(await readFile(resolve(values.key)));
@@ -47,9 +43,11 @@ for (const address of [url, screenshot]) {
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password || address.length > 2048)
         throw new Error('Expected a public HTTPS URL');
 }
-const changelog = values.changelog || 'Browse local datasets, compare existing vectors and inspect table history.';
+const changelog =
+    values.changelog ||
+    'Switch between Datasets, Versions and Explorer in the Dory sidebar. Return to the same table and resume browsing your gallery.';
 if (changelog.length > 3000) throw new Error('Shorten the changelog to 3000 characters');
-const output = resolve('dist', version, mode);
+const output = resolve(values.output, version, mode);
 await mkdir(output, { recursive: true });
 const stage = await mkdtemp(join(output, 'stage-'));
 

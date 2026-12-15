@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, verify } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { catalogSchema, manifestSchema } from '@dory/app-protocol';
 import { extract } from 'tar';
 import { createFixture } from '../fixtures/create.cjs';
@@ -24,17 +24,31 @@ async function contentDigest(root) {
     return content.digest('hex');
 }
 
-const root = await mkdtemp(join(tmpdir(), 'studio-package-'));
+const work = await mkdtemp(join(tmpdir(), 'studio-package-'));
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-const key = join(root, 'release.pem');
+const key = join(work, 'release.pem');
 try {
     await writeFile(key, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
     const version = '0.0.99';
-    execFileSync(process.execPath, ['scripts/pack.mjs', '--mode', 'composed', '--version', version, '--revision', '99', '--key', key], {
-        stdio: 'inherit',
-    });
-    await rm(key);
-    const dir = resolve('dist', version, 'composed');
+    for (const mode of ['composed', 'full']) {
+        // Exercise the production default and the explicit compatibility fixture in isolated output directories.
+        const options = mode === 'full' ? ['--mode', mode] : [];
+        execFileSync(
+            process.execPath,
+            ['scripts/pack.mjs', '--output', work, '--version', version, '--revision', '99', '--key', key, ...options],
+            {
+                stdio: 'inherit',
+            },
+        );
+        await verifyPackage(join(work, version, mode), mode);
+    }
+} finally {
+    await rm(work, { recursive: true, force: true });
+}
+
+async function verifyPackage(dir, mode) {
+    const root = join(dir, 'extracted');
+    await mkdir(root);
     const json = await readFile(join(dir, 'catalog.json'));
     const sig = Buffer.from(await readFile(join(dir, 'catalog.json.sig'), 'utf8'), 'base64');
     assert.ok(verify(null, json, publicKey, sig));
@@ -66,10 +80,11 @@ try {
     assert.equal(await contentDigest(root), entry.contentSha256);
     assert.deepEqual(await readFile(join(root, 'assets/studio.png')), await readFile(join(dir, 'studio.png')));
     const manifest = manifestSchema.parse(JSON.parse(await readFile(join(root, 'dory.manifest.json'), 'utf8')));
-    assert.equal(manifest.workspace.mode, 'composed');
+    assert.equal(manifest.workspace.mode, mode);
+    assert.equal(manifest.workspace.defaultView, 'datasets');
     assert.deepEqual(
         manifest.workspace.views.map((v) => v.id),
-        ['datasets', 'explorer', 'versions'],
+        ['datasets', 'versions', 'explorer'],
     );
     const driver = createRequire(import.meta.url)(join(root, manifest.driver.entry));
     await writeFile(join(root, 'assets/studio.png'), 'tampered');
@@ -84,9 +99,5 @@ try {
     } finally {
         await connection.close();
     }
-    console.log(
-        'Verified detached signature, archive and extracted file digests, tamper detection, packaged driver, native libraries and composed layout.',
-    );
-} finally {
-    await rm(root, { recursive: true, force: true });
+    console.log('Verified catalog signature, archive, tamper detection, packaged driver and workspace for mode', mode);
 }

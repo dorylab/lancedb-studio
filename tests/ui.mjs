@@ -52,23 +52,28 @@ try {
     await page.evaluate((origin) => {
         const frame = document.querySelector('iframe');
         const states = new Map();
-        let ctx = { connectionId: 'app_example', name: 'Product Library', theme: 'light', locale: 'en', mode: 'full', state: {} };
+        let ctx = { connectionId: 'app_example', name: 'Product Library', theme: 'light', locale: 'en', mode: 'composed', state: {} };
+        // The host owns navigation, sharing only the active table across views.
         window.openStudio = (view, options = {}) => {
-            ctx = { ...ctx, ...options, viewId: view, state: { ...states.get(view), ...options.state } };
-            frame.src = origin + '/' + view + '/';
+            const table = options.state?.table ?? ctx.state.table;
+            const previous = states.get(view);
+            const state = previous?.table === table ? previous : { table };
+            ctx = { ...ctx, ...options, viewId: view, state: { ...state, ...options.state } };
+            frame.src = view === 'explorer' ? 'about:blank' : origin + '/' + view + '/';
         };
+        window.currentState = () => ctx.state;
         window.addEventListener('message', (event) => {
             if (event.source !== frame.contentWindow || event.origin !== origin || event.data.type !== 'dory:hello') return;
+            const session = ctx;
             const { port1, port2 } = new MessageChannel();
             window.theme = (theme) => port1.postMessage({ type: 'theme', theme });
             port1.onmessage = async ({ data: { id, method, params } }) => {
                 try {
                     let result;
-                    if (method === 'getContext') result = ctx;
-                    else if (method === 'saveViewState') states.set(ctx.viewId, params.state);
-                    else if (method === 'openView') {
-                        if (params.view === 'dory.explorer') window.explorer = params.params.table;
-                        else openStudio(params.view, { state: params.params });
+                    if (method === 'getContext') result = session;
+                    else if (method === 'saveViewState') {
+                        session.state = params.state;
+                        states.set(session.viewId, session.state);
                     } else if (method !== 'ready') result = await window.callDriver(method, params);
                     port1.postMessage({ id, result });
                 } catch (error) {
@@ -82,7 +87,21 @@ try {
     const frame = page.frameLocator('iframe');
     const click = async (name) => frame.getByRole('button', { name, exact: true }).click();
     const rows = frame.locator('[data-studio-row]');
+    const filter = frame.getByRole('textbox', { name: 'Filter tables' });
+    const currentTable = () => page.evaluate(() => currentState().table);
+    const openView = (view) => page.evaluate((target) => openStudio(target), view);
+    const checkResourcePanel = async () => {
+        await expect(frame.locator('.railHead')).toHaveText('Tables');
+        await expect(frame.locator('.railFoot')).toHaveText('Read only');
+        await expect(frame.locator('nav')).toHaveCount(0);
+        await expect(frame.getByText('LanceDB Studio')).toHaveCount(0);
+        await expect(frame.getByRole('button', { name: 'Open in Explorer' })).toHaveCount(0);
+        await expect(frame.locator('.rail button:visible')).toHaveCount(2);
+    };
+    await expect.poll(currentTable).toBe('categories');
+    await checkResourcePanel();
     await click('products');
+    await expect.poll(currentTable).toBe('products');
     await expect(rows).toHaveCount(50);
     await expect(rows.first()).toContainText('Product 001');
     await expect(rows.first().locator('img')).toHaveJSProperty('naturalWidth', 96);
@@ -96,6 +115,25 @@ try {
     await expect(frame.locator('ol li')).toHaveCount(10);
     await expect(frame.locator('ol li').first().locator('img')).toHaveJSProperty('naturalWidth', 96);
     await page.screenshot({ path: '.tmp/studio-catalog.png' });
+    await filter.fill('prod');
+    await expect(frame.locator('.tables button')).toHaveCount(1);
+    const gallery = frame.locator('.panel .scroller');
+    await gallery.evaluate((el) => (el.scrollTop = 320));
+    await expect.poll(() => page.evaluate(() => currentState().scroll)).toBe(320);
+    await openView('versions');
+    await expect(frame.getByRole('heading', { name: 'Versions' })).toBeVisible();
+    await checkResourcePanel();
+    await expect(frame.locator('header .path')).toHaveText('products');
+    await expect(frame.locator('tbody tr')).toHaveCount(2);
+    await expect(frame.locator('tbody tr').first()).toContainText('123');
+    await openView('explorer');
+    assert.equal(await currentTable(), 'products');
+    await openView('datasets');
+    await expect(frame.locator('.gallery')).toBeVisible();
+    await expect(frame.locator('.details')).toContainText('Product 055');
+    await expect(filter).toHaveValue('prod');
+    await expect(gallery).toHaveJSProperty('scrollTop', 320);
+    await filter.fill('');
     await click('Close');
     await click('Table');
     await click('Next page');
@@ -111,14 +149,17 @@ try {
     await expect(frame.locator('ol li')).toHaveCount(10);
     await expect(frame.locator('ol li code')).toHaveText(['1', '4', '9', '16', '25', '36', '49', '64', '81', '100']);
     await page.screenshot({ path: '.tmp/studio-gallery.png' });
-    await click('Open in Explorer');
-    await expect.poll(() => page.evaluate(() => window.explorer)).toBe('products');
-    await click('Versions');
+    await page.evaluate(() => openStudio('versions', { mode: 'full' }));
     await expect(frame.getByRole('heading', { name: 'Versions' })).toBeVisible();
-    await expect(frame.locator('tbody tr')).toHaveCount(2);
-    await expect(frame.locator('tbody tr').first()).toContainText('123');
-    await click('Datasets');
+    await checkResourcePanel();
+    await click('categories');
+    await expect.poll(currentTable).toBe('categories');
+    await expect(frame.locator('tbody tr')).toHaveCount(1);
+    await click('products');
+    await expect.poll(currentTable).toBe('products');
+    await openView('datasets');
     await expect(frame.locator('.gallery')).toBeVisible();
+    await checkResourcePanel();
     await expect(frame.locator('.details')).toContainText('Product 001');
     await page.evaluate(() => theme('dark'));
     await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');

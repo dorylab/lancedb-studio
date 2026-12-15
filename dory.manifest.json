@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "id": "dory.lancedb-studio",
     "name": "LanceDB Studio",
-    "version": "0.1.0",
+    "version": "0.1.6",
     "publisher": "dorylab",
     "hostApi": 1,
     "driver": {
@@ -15,7 +15,7 @@
     },
     "ui": { "root": "frontend/out", "entry": "/" },
     "workspace": {
-        "mode": "full",
+        "mode": "composed",
         "defaultView": "datasets",
         "views": [
             { "id": "datasets", "title": "Datasets", "path": "/datasets/" },

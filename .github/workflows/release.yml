@@ -4,19 +4,13 @@ on:
     workflow_dispatch:
         inputs:
             version:
-                description: Release version (for example 0.1.0)
+                description: Release version (for example 0.1.6)
                 required: true
                 type: string
             revision:
                 description: Next positive catalog revision
                 required: true
                 type: number
-            layout:
-                description: Workspace mode
-                type: choice
-                required: true
-                default: full
-                options: [full, composed]
             changelog:
                 description: Changes since the last version
                 type: string
@@ -43,7 +37,7 @@ jobs:
                   npm --prefix driver ci --omit=dev --omit=optional --ignore-scripts
                   npm --prefix frontend ci --ignore-scripts
                   npx --no-install playwright install chromium
-            - name: Run driver, UI and archive tests
+            - name: Test driver, host navigation and both manifest modes
               env:
                   CHROME_CHANNEL: chromium
               run: |
@@ -75,7 +69,6 @@ jobs:
               env:
                   CATALOG_SIGNING_KEY: ${{ secrets.DORY_APP_CATALOG_SIGNING_KEY }}
                   APP_VERSION: ${{ inputs.version }}
-                  APP_LAYOUT: ${{ inputs.layout }}
                   CATALOG_REVISION: ${{ inputs.revision }}
                   APP_CHANGES: ${{ inputs.changelog }}
               run: |
@@ -86,7 +79,7 @@ jobs:
                   trap 'rm -f "$key"' EXIT
                   printf '%s\n' "$CATALOG_SIGNING_KEY" > "$key"
                   unset CATALOG_SIGNING_KEY
-                  node scripts/pack.mjs --version="$APP_VERSION" --mode="$APP_LAYOUT" --revision="$CATALOG_REVISION" --changelog="$APP_CHANGES" --key="$key"
+                  node scripts/pack.mjs --version="$APP_VERSION" --revision="$CATALOG_REVISION" --changelog="$APP_CHANGES" --key="$key"
             - uses: actions/upload-artifact@v7
               with:
                   name: studio-darwin-arm64

@@ -117,10 +117,6 @@ export function Browser({ app, table, t, initial, save }: Props & { initial: Vie
         gcTime: 0,
     });
     const scroll = useRef(typeof initial.scroll === 'number' ? initial.scroll : 0);
-    const latestSave = useRef(save);
-    useEffect(() => {
-        latestSave.current = save;
-    }, [save]);
     useEffect(() => {
         if (page.data && columns.data && scroller.current) scroller.current.scrollTop = scroll.current;
     }, [page.data, columns.data]);
@@ -128,8 +124,14 @@ export function Browser({ app, table, t, initial, save }: Props & { initial: Vie
     useEffect(() => () => clearTimeout(timer.current), []);
     function rememberPosition() {
         scroll.current = scroller.current?.scrollTop ?? 0;
+        // The host can replace this iframe as soon as a sidebar item is clicked.
+        if (!timer.current) save({ scroll: scroll.current });
+        const changed = !!timer.current;
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => latestSave.current({ scroll: scroll.current }), 100);
+        timer.current = setTimeout(() => {
+            timer.current = undefined;
+            if (changed) save({ scroll: scroll.current });
+        }, 100);
     }
     function changePage(next: number[]) {
         scroll.current = 0;

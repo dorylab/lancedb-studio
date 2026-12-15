@@ -2,8 +2,8 @@
 
 import { createDoryApp, type AppContext, type DoryApp, type ViewState } from '@dory/app-sdk';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, Clock3, Layers, LockKeyhole, PanelLeft, Search, Table2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { LockKeyhole, PanelLeft, Search, Table2, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Browser, Status, Versions } from './views';
 import { strings } from './strings';
 
@@ -66,70 +66,55 @@ export default function Studio({ view }: { view: View }) {
 
 function Workspace({ app, context, view }: Session & { view: View }) {
     const t = strings(context.locale);
-    const full = context.mode === 'full';
     const currentView = context.viewId === 'versions' || context.viewId === 'datasets' ? context.viewId : view;
     const tables = useQuery({ queryKey: ['tables'], queryFn: ({ signal }) => app.catalog.listTables({ signal }) });
     const [selected, setSelected] = useState(typeof context.state?.table === 'string' ? context.state.table : '');
-    const [filter, setFilter] = useState('');
+    const [filter, setFilter] = useState(typeof context.state?.filter === 'string' ? context.state.filter : '');
     const [sidebar, setSidebar] = useState(false);
-    const [navigationError, setNavigationError] = useState(false);
+    const [saveError, setSaveError] = useState(false);
     const table = tables.data?.includes(selected) ? selected : (tables.data?.[0] ?? '');
     const state = useRef<ViewState>(context.state ?? {});
     const initial = state.current.table === table ? state.current : {};
 
-    function save(patch: ViewState) {
-        state.current = { ...(state.current.table === table ? state.current : {}), table, ...patch };
-        void app.workspace.saveViewState(state.current).catch(() => setNavigationError(true));
-    }
+    const save = useCallback(
+        (patch: ViewState, target = table) => {
+            if (!target) return;
+            state.current = { ...(state.current.table === target ? state.current : {}), table: target, ...patch };
+            void app.workspace.saveViewState(state.current).then(
+                () => setSaveError(false),
+                () => setSaveError(true),
+            );
+        },
+        [app, table],
+    );
 
-    async function navigate(target: string) {
-        setNavigationError(false);
-        try {
-            await app.workspace.saveViewState({ ...state.current, table });
-            await app.workspace.openView({ view: target, params: { table } });
-        } catch {
-            setNavigationError(true);
-        }
-    }
+    // Let Dory carry the first available table to other views even before the user clicks a row.
+    useEffect(() => {
+        if (table && state.current.table !== table) save({ filter });
+    }, [table, filter, save]);
+
     const matching = tables.data?.filter((name) => name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
     return (
         <div className="studio" data-studio-ready="true" data-sidebar={sidebar}>
             {sidebar && <button className="veil" aria-label={t.close} onClick={() => setSidebar(false)} />}
             <aside className="rail">
                 <div className="railHead">
-                    {full ? (
-                        <>
-                            <Layers size={18} className="brand" /> LanceDB Studio
-                        </>
-                    ) : (
-                        <>
-                            <Table2 size={16} /> {t.tables}
-                        </>
-                    )}
+                    <Table2 size={16} /> {t.tables}
                     <button className="mobile icon" aria-label={t.close} onClick={() => setSidebar(false)}>
                         <X size={15} />
                     </button>
                 </div>
-                {full && (
-                    <nav>
-                        <button aria-current={currentView === 'datasets' ? 'page' : undefined} onClick={() => navigate('datasets')}>
-                            <Layers />
-                            {t.datasets}
-                        </button>
-                        <button aria-current={currentView === 'versions' ? 'page' : undefined} onClick={() => navigate('versions')}>
-                            <Clock3 />
-                            {t.versions}
-                        </button>
-                    </nav>
-                )}
-                {full && (
-                    <div className="section">
-                        {t.tables} <span>{tables.data?.length}</span>
-                    </div>
-                )}
                 <label className="search">
                     <Search />
-                    <input aria-label={t.search} placeholder={t.search} value={filter} onChange={(event) => setFilter(event.target.value)} />
+                    <input
+                        aria-label={t.search}
+                        placeholder={t.search}
+                        value={filter}
+                        onChange={(event) => {
+                            setFilter(event.target.value);
+                            save({ filter: event.target.value });
+                        }}
+                    />
                 </label>
                 <div className="tables">
                     {matching?.map((name) => (
@@ -139,8 +124,7 @@ function Workspace({ app, context, view }: Session & { view: View }) {
                             aria-pressed={table === name}
                             onClick={() => {
                                 if (table !== name) {
-                                    state.current = { table: name };
-                                    void app.workspace.saveViewState(state.current).catch(() => setNavigationError(true));
+                                    save({ filter }, name);
                                     setSelected(name);
                                 }
                                 setSidebar(false);
@@ -167,22 +151,10 @@ function Workspace({ app, context, view }: Session & { view: View }) {
                     <span title={table} className="cut path">
                         {table}
                     </span>
-                    {full && (
-                        <button
-                            className="button ghost explorer"
-                            disabled={!table}
-                            title={t.explorer}
-                            aria-label={t.explorer}
-                            onClick={() => navigate('dory.explorer')}
-                        >
-                            <span>{t.explorer}</span>
-                            <ArrowUpRight />
-                        </button>
-                    )}
                 </header>
-                {navigationError && (
+                {saveError && (
                     <div className="warning" role="alert">
-                        {t.openError}
+                        {t.saveError}
                     </div>
                 )}
                 {tables.isError ? (

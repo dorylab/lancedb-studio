@@ -23,6 +23,17 @@ test('Driver v1 advertises only the signed manifest features', () => {
     assert.equal(manifest.driver.entry, 'driver/index.cjs');
 });
 
+test('Dory owns workspace navigation and offers Explorer after the two Studio pages', () => {
+    assert.equal(manifest.version, require('../package.json').version);
+    assert.equal(manifest.workspace.mode, 'composed');
+    assert.equal(manifest.workspace.defaultView, 'datasets');
+    assert.deepEqual(manifest.workspace.views, [
+        { id: 'datasets', title: 'Datasets', path: '/datasets/' },
+        { id: 'versions', title: 'Versions', path: '/versions/' },
+        { id: 'explorer', builtin: 'dory.explorer' },
+    ]);
+});
+
 test('test rejects absent, unrelated and symlink-only databases without creating anything', async (t) => {
     const root = await temp(t);
     await assert.rejects(driver.test({ directory: join(root, 'missing') }), { code: 'ENOENT' });

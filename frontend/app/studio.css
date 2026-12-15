@@ -159,18 +159,6 @@ header,
 .detailsHead .icon {
     margin-left: auto;
 }
-.brand {
-    color: var(--primary);
-    width: 18px;
-    height: 18px;
-}
-nav,
-.tables {
-    padding: 10px;
-}
-nav {
-    border-bottom: 1px solid var(--border);
-}
 .rail button:not(.icon) {
     padding: 0 9px;
     width: 100%;
@@ -181,21 +169,10 @@ nav {
 .rail button + button {
     margin-top: 2px;
 }
-nav button[aria-current],
 .tables button[aria-pressed='true'] {
     background: var(--accent);
     color: var(--primary);
     font-weight: 500;
-}
-.section {
-    color: var(--muted-foreground);
-    font-size: 11px;
-    text-transform: uppercase;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    margin: 18px 15px 0;
-    display: flex;
-    justify-content: space-between;
 }
 .search {
     position: relative;
@@ -217,6 +194,7 @@ nav button[aria-current],
     color: var(--muted-foreground);
 }
 .tables {
+    padding: 10px;
     overflow: auto;
     flex: 1;
 }
@@ -245,10 +223,6 @@ header {
 .path {
     font-size: 14px;
     font-weight: 500;
-}
-.explorer {
-    margin-left: auto;
-    flex-shrink: 0;
 }
 .content {
     display: flex;
@@ -561,9 +535,6 @@ dd img {
         inset: 0;
         background: #0004;
         z-index: 3;
-    }
-    .explorer span {
-        display: none;
     }
     .gallery {
         grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));

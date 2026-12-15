@@ -1,7 +1,7 @@
 {
     "name": "lancedb-studio-driver",
     "private": true,
-    "version": "0.1.0",
+    "version": "0.1.6",
     "main": "index.cjs",
     "dependencies": {
         "@lancedb/lancedb": "0.42.1",
