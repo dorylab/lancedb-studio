@@ -2,7 +2,7 @@ import { createPrivateKey, createPublicKey, verify } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { catalogSchema } from '@dory/app-protocol';
+import { catalogSchema, manifestSchema } from '@dory/app-protocol';
 import { writeMedia } from './media.mjs';
 
 const { values } = parseArgs({
@@ -18,9 +18,19 @@ if (key.asymmetricKeyType !== 'ed25519' || !verify(null, raw, createPublicKey(ke
     throw new Error('Invalid catalog signature for the supplied Ed25519 key');
 }
 const { revision, apps } = catalogSchema.parse(JSON.parse(raw));
-const manifest = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
+const manifest = manifestSchema.parse(JSON.parse(await readFile('dory.manifest.json', 'utf8')));
 const [entry] = apps;
-if (!entry || apps.some((app) => app.id !== manifest.id || app.publisher !== manifest.publisher || app.version !== entry.version)) {
+if (
+    !entry ||
+    apps.some(
+        (app) =>
+            app.type !== manifest.type ||
+            app.apiVersion !== manifest.apiVersion ||
+            app.id !== manifest.id ||
+            app.publisher !== manifest.publisher ||
+            app.version !== entry.version,
+    )
+) {
     throw new Error('Expected a single LanceDB Studio release. Merge media-entry.json separately for a shared catalog.');
 }
 await writeMedia(resolve(values.output), apps, revision, key);

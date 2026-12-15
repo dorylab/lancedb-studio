@@ -15,7 +15,7 @@ test('one verified catalog and media index cover all three targets and reject da
     const { privateKey, publicKey } = generateKeyPairSync('ed25519');
     const key = join(work, 'test.pem');
     await writeFile(key, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
-    const { id, name, version, publisher, hostApi, driver } = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
+    const { id, name, version, publisher, apiVersion, type, driver } = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
     const output = join(work, 'release');
     const pack = () =>
         execFileSync(process.execPath, ['scripts/pack-catalog.mjs', '--input', work, '--output', output, '--key', key, '--revision', '7'], {
@@ -36,7 +36,11 @@ test('one verified catalog and media index cover all three targets and reject da
             name,
             version,
             publisher,
-            hostApi,
+            apiVersion,
+            type,
+            driverId: driver.id,
+            capabilities: driver.capabilities,
+            methods: driver.methods,
             driverName: driver.name,
             platform,
             arch,
@@ -73,6 +77,11 @@ test('one verified catalog and media index cover all three targets and reject da
         assert.equal(item.screenshots.length, 4);
         assert.equal(await sha256(join(output, filename(version, targets[i]))), item.sha256);
     }
+    const metadata = join(work, 'studio-linux-x64', 'entry.json');
+    const original = await readFile(metadata, 'utf8');
+    await writeFile(metadata, JSON.stringify({ ...JSON.parse(original), methods: ['unreviewed'] }));
+    assert.throws(pack, /Inconsistent release metadata/);
+    await writeFile(metadata, original);
     const file = join(work, 'studio-linux-x64', filename(version, 'linux-x64'));
     await writeFile(file, 'linux-bad');
     assert.throws(pack, /Archive integrity check failed/);

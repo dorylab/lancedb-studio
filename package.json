@@ -1,7 +1,7 @@
 {
     "name": "lancedb-studio",
     "private": true,
-    "version": "0.2.0",
+    "version": "0.3.0",
     "scripts": {
         "build": "npm --prefix frontend run build",
         "fixtures": "node fixtures/create.cjs",
@@ -16,7 +16,7 @@
         "pack:catalog": "node scripts/pack-catalog.mjs"
     },
     "devDependencies": {
-        "@dory/app-protocol": "file:vendor/dory-app-protocol-0.1.0.tgz",
+        "@dory/app-protocol": "file:vendor/dory-app-protocol-0.3.0.tgz",
         "@playwright/test": "1.59.1",
         "prettier": "3.10.3",
         "tar": "7.5.24"

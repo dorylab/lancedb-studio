@@ -31,6 +31,7 @@ if (values.identity && process.platform !== 'darwin') throw new Error('Developer
 manifest.version = version;
 manifest.workspace.mode = mode;
 manifestSchema.parse(manifest);
+if (manifest.type !== 'datasource') throw Error('Expected a data source app');
 const revision = Number(values.revision);
 const key = values.key && createPrivateKey(await readFile(resolve(values.key)));
 if (key) {
@@ -116,7 +117,11 @@ try {
         version,
         platform: process.platform,
         arch: process.arch,
-        hostApi: manifest.hostApi,
+        apiVersion: manifest.apiVersion,
+        type: manifest.type,
+        driverId: manifest.driver.id,
+        capabilities: manifest.driver.capabilities,
+        methods: manifest.driver.methods,
         driverName: manifest.driver.name,
         size,
         sha256: await sha256(archive),

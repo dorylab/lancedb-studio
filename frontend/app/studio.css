@@ -176,6 +176,11 @@ header,
 .rail button + button {
     margin-top: 2px;
 }
+.rail nav {
+    padding: 10px;
+    border-bottom: 1px solid var(--sidebar-border, var(--border));
+}
+.rail nav button[aria-current='page'],
 .tables button[aria-pressed='true'] {
     background: var(--studio-highlight);
     color: var(--studio-highlight-text);

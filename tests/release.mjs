@@ -32,7 +32,7 @@ try {
     await writeFile(key, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
     const version = process.env.STUDIO_VERSION || JSON.parse(await readFile('dory.manifest.json', 'utf8')).version;
     for (const mode of ['composed', 'full']) {
-        // Exercise the production default and the explicit compatibility fixture in isolated output directories.
+        // Exercise the production default and the full workspace in isolated output directories.
         const options = mode === 'full' ? ['--mode', mode] : [];
         execFileSync(
             process.execPath,
@@ -96,12 +96,21 @@ async function verifyPackage(dir, mode) {
     await verifyMedia(dir, entry, revision, icon);
     const manifest = manifestSchema.parse(JSON.parse(await readFile(join(root, 'dory.manifest.json'), 'utf8')));
     assert.equal(manifest.workspace.mode, mode);
+    assert.equal(manifest.apiVersion, 1);
+    assert.equal(manifest.type, 'datasource');
+    assert.equal(entry.apiVersion, manifest.apiVersion);
+    assert.equal(entry.type, manifest.type);
+    assert.equal(entry.driverId, manifest.driver.id);
+    assert.equal(entry.driverName, manifest.driver.name);
+    assert.deepEqual(entry.capabilities, manifest.driver.capabilities);
+    assert.deepEqual(entry.methods, manifest.driver.methods);
     assert.equal(manifest.workspace.defaultView, 'datasets');
     assert.deepEqual(
         manifest.workspace.views.map((v) => v.id),
         ['datasets', 'versions', 'explorer'],
     );
     const driver = createRequire(import.meta.url)(join(root, manifest.driver.entry));
+    assert.deepEqual(driver.hello(), { protocolVersion: 1, capabilities: entry.capabilities, methods: entry.methods });
     await writeFile(join(root, 'assets/icon.png'), 'tampered');
     assert.notEqual(await contentDigest(root), entry.contentSha256);
     const config = { directory: await createFixture(root, 'Fixture', 0) };

@@ -18,8 +18,9 @@ const table = 'products';
 
 test('Driver v1 advertises only the signed manifest features', () => {
     const { capabilities, methods } = manifest.driver;
-    assert.deepEqual(driver.hello(), { hostApi: 1, capabilities, methods });
-    assert.equal(manifest.hostApi, 1);
+    assert.deepEqual(driver.hello(), { protocolVersion: 1, capabilities, methods });
+    assert.equal(manifest.apiVersion, 1);
+    assert.equal(manifest.type, 'datasource');
     assert.equal(manifest.driver.entry, 'driver/index.cjs');
 });
 

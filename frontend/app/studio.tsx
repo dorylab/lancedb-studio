@@ -2,13 +2,13 @@
 
 import { createDoryApp, type AppContext, type DoryApp, type ViewState } from '@dory/app-sdk';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { LockKeyhole, PanelLeft, Search, Table2, X } from 'lucide-react';
+import { Database, History, Layers, LockKeyhole, PanelLeft, Search, Table2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Browser, Status, Versions } from './views';
 import { strings } from './strings';
 
 type View = 'datasets' | 'versions';
-type Session = { app: DoryApp; context: AppContext };
+type Session = { app: DoryApp; context: AppContext; restored: ViewState };
 
 export default function Studio({ view }: { view: View }) {
     const [session, setSession] = useState<Session>();
@@ -25,30 +25,30 @@ export default function Studio({ view }: { view: View }) {
     useEffect(() => {
         const controller = new AbortController();
         const { signal } = controller;
-        let app: DoryApp | undefined;
+        let dory: DoryApp | undefined;
         const setTheme = (theme: string) => {
             document.documentElement.dataset.theme = theme;
         };
         setLocale(navigator.language);
         setFailed(false);
         async function connect() {
-            app = await createDoryApp({ signal });
-            if (signal.aborted) return app.dispose();
-            await app.ready({ signal });
-            const context = await app.getContext({ signal });
+            dory = await createDoryApp({ signal });
+            if (signal.aborted) return dory.app.dispose();
+            await dory.app.ready({ signal });
+            const [context, restored] = await Promise.all([dory.app.getContext({ signal }), dory.storage.get({ signal })]);
             if (signal.aborted) return;
             document.documentElement.lang = context.locale;
             setTheme(context.theme);
-            app.onThemeChange(setTheme);
-            setSession({ app, context });
+            dory.app.onThemeChange(setTheme);
+            setSession({ app: dory, context, restored });
         }
         connect().catch(() => {
             if (!signal.aborted) setFailed(true);
-            app?.dispose();
+            dory?.app.dispose();
         });
         return () => {
             controller.abort();
-            app?.dispose();
+            dory?.app.dispose();
             client.clear();
         };
     }, [attempt, client]);
@@ -64,23 +64,25 @@ export default function Studio({ view }: { view: View }) {
     );
 }
 
-function Workspace({ app, context, view }: Session & { view: View }) {
+function Workspace({ app, context, restored, view }: Session & { view: View }) {
     const t = strings(context.locale);
     const currentView = context.viewId === 'versions' || context.viewId === 'datasets' ? context.viewId : view;
     const tables = useQuery({ queryKey: ['tables'], queryFn: ({ signal }) => app.catalog.listTables({ signal }) });
-    const [selected, setSelected] = useState(typeof context.state?.table === 'string' ? context.state.table : '');
-    const [filter, setFilter] = useState(typeof context.state?.filter === 'string' ? context.state.filter : '');
+    const [selected, setSelected] = useState(typeof restored.table === 'string' ? restored.table : '');
+    const [filter, setFilter] = useState(typeof restored.filter === 'string' ? restored.filter : '');
+    const canListVersions = context.methods.includes('listVersions');
+    const [navigationError, setNavigationError] = useState(false);
     const [sidebar, setSidebar] = useState(false);
     const [saveError, setSaveError] = useState(false);
     const table = tables.data?.includes(selected) ? selected : (tables.data?.[0] ?? '');
-    const state = useRef<ViewState>(context.state ?? {});
+    const state = useRef<ViewState>(restored);
     const initial = state.current.table === table ? state.current : {};
 
     const save = useCallback(
         (patch: ViewState, target = table) => {
             if (!target) return;
             state.current = { ...(state.current.table === target ? state.current : {}), table: target, ...patch };
-            void app.workspace.saveViewState(state.current).then(
+            void app.storage.set(state.current).then(
                 () => setSaveError(false),
                 () => setSaveError(true),
             );
@@ -93,11 +95,34 @@ function Workspace({ app, context, view }: Session & { view: View }) {
         if (table && state.current.table !== table) save({ filter });
     }, [table, filter, save]);
 
+    async function openView(target: View | 'dory.explorer') {
+        setNavigationError(false);
+        try {
+            await app.workspace.openView({ view: target, params: table ? { table } : undefined });
+        } catch {
+            setNavigationError(true);
+        }
+    }
     const matching = tables.data?.filter((name) => name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
     return (
         <div className="studio" data-studio-ready="true" data-sidebar={sidebar}>
             {sidebar && <button className="veil" aria-label={t.close} onClick={() => setSidebar(false)} />}
             <aside className="rail">
+                {context.workspaceMode === 'full' && (
+                    <nav aria-label="LanceDB Studio">
+                        <button aria-current={currentView === 'datasets' ? 'page' : undefined} onClick={() => openView('datasets')}>
+                            <Layers /> {t.datasets}
+                        </button>
+                        {canListVersions && (
+                            <button aria-current={currentView === 'versions' ? 'page' : undefined} onClick={() => openView('versions')}>
+                                <History /> {t.versions}
+                            </button>
+                        )}
+                        <button onClick={() => openView('dory.explorer')}>
+                            <Database /> {t.explorer}
+                        </button>
+                    </nav>
+                )}
                 <div className="railHead">
                     <Table2 size={16} /> {t.tables}
                     <button className="mobile icon" aria-label={t.close} onClick={() => setSidebar(false)}>
@@ -152,6 +177,11 @@ function Workspace({ app, context, view }: Session & { view: View }) {
                         {table}
                     </span>
                 </header>
+                {navigationError && (
+                    <div className="warning" role="alert">
+                        {t.navigationError}
+                    </div>
+                )}
                 {saveError && (
                     <div className="warning" role="alert">
                         {t.saveError}
@@ -162,9 +192,21 @@ function Workspace({ app, context, view }: Session & { view: View }) {
                 ) : !table ? (
                     <Status t={t} message={tables.isPending ? t.loading : t.empty} />
                 ) : currentView === 'versions' ? (
-                    <Versions app={app} key={table} table={table} t={t} locale={context.locale} />
+                    canListVersions ? (
+                        <Versions app={app} key={table} table={table} t={t} locale={context.locale} />
+                    ) : (
+                        <Status t={t} message={t.versionsUnavailable} />
+                    )
                 ) : (
-                    <Browser key={table} app={app} table={table} t={t} initial={initial} save={save} />
+                    <Browser
+                        canSearch={context.methods.includes('searchSimilar')}
+                        key={table}
+                        app={app}
+                        table={table}
+                        t={t}
+                        initial={initial}
+                        save={save}
+                    />
                 )}
             </main>
         </div>

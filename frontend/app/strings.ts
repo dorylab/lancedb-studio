@@ -1,5 +1,8 @@
 const en = {
     datasets: 'Datasets',
+    explorer: 'Explorer',
+    navigationError: 'Could not open this view.',
+    versionsUnavailable: 'Version history is unavailable for this connection.',
     versions: 'Versions',
     tables: 'Tables',
     table: 'Table',
@@ -49,6 +52,9 @@ export type Strings = typeof en;
 
 const zh: Strings = {
     datasets: '数据集',
+    explorer: '资源浏览器',
+    navigationError: '无法打开此视图。',
+    versionsUnavailable: '此连接暂时无法查看历史版本。',
     versions: '历史版本',
     tables: '数据表',
     table: '表格',

@@ -88,7 +88,12 @@ try {
             const states = new Map();
             let ctx = {
                 connectionId: 'app_example',
-                name: 'Product Library',
+                appId: 'dory.lancedb-studio',
+                appType: 'datasource',
+                connectionName: 'Product Library',
+                driverId: 'lancedb',
+                capabilities: ['catalog.list', 'schema.read', 'data.scan'],
+                methods: ['searchSimilar', 'listVersions'],
                 theme: 'light',
                 themeTokens: {
                     '--primary': '#5ea500',
@@ -99,7 +104,7 @@ try {
                     '--app-font-size': '17px',
                 },
                 locale: 'en',
-                mode: 'composed',
+                workspaceMode: 'composed',
                 state: {},
             };
             // The host owns navigation, sharing only the active table across views.
@@ -114,7 +119,7 @@ try {
             };
             window.currentState = () => ctx.state;
             window.addEventListener('message', (event) => {
-                if (event.source !== frame.contentWindow || event.data?.type !== 'dory:hello' || event.data.hostApi !== 1) return;
+                if (event.source !== frame.contentWindow || event.data?.type !== 'dory:hello' || event.data.apiVersion !== 1) return;
                 if (prefix) {
                     if (event.origin !== 'null' || !nonce || event.data.nonce !== nonce || event.ports.length !== 1) return;
                     nonce = '';
@@ -123,7 +128,7 @@ try {
                 const port1 = prefix ? event.ports[0] : connectDesktop();
                 function connectDesktop() {
                     const channel = new MessageChannel();
-                    frame.contentWindow.postMessage({ type: 'dory:connect', hostApi: 1 }, origin, [channel.port2]);
+                    frame.contentWindow.postMessage({ type: 'dory:connect', apiVersion: 1 }, origin, [channel.port2]);
                     return channel.port1;
                 }
                 window.theme = (theme, themeTokens) => {
@@ -133,8 +138,15 @@ try {
                 port1.onmessage = async ({ data: { id, method, params } }) => {
                     try {
                         let result;
-                        if (method === 'getContext') result = session;
-                        else if (method === 'saveViewState') {
+                        if (method === 'getContext') {
+                            const { state, ...context } = session;
+                            result = context;
+                        } else if (method === 'getViewState') {
+                            result = session.state;
+                        } else if (method === 'openView') {
+                            if (params.params?.table !== session.state.table) throw new Error('Unexpected active table');
+                            window.openStudio(params.view === 'dory.explorer' ? 'explorer' : params.view);
+                        } else if (method === 'saveViewState') {
                             session.state = params.state;
                             states.set(session.viewId, session.state);
                         } else if (method !== 'ready') result = await window.callDriver(method, params);
@@ -171,13 +183,18 @@ try {
     const filter = frame.getByRole('textbox', { name: 'Filter tables' });
     const currentTable = () => page.evaluate(() => currentState().table);
     const openView = (view) => page.evaluate((target) => openStudio(target), view);
-    const checkResourcePanel = async () => {
+    const checkResourcePanel = async (active) => {
         await expect(frame.locator('.railHead')).toHaveText('Tables');
         await expect(frame.locator('.railFoot')).toHaveText('Read only');
-        await expect(frame.locator('nav')).toHaveCount(0);
+        if (active) {
+            await expect(frame.locator('nav button')).toHaveText(['Datasets', 'Versions', 'Explorer']);
+            await expect(frame.locator('nav button[aria-current="page"]')).toHaveText(active);
+        } else {
+            await expect(frame.locator('nav')).toHaveCount(0);
+        }
         await expect(frame.getByText('LanceDB Studio')).toHaveCount(0);
         await expect(frame.getByRole('button', { name: 'Open in Explorer' })).toHaveCount(0);
-        await expect(frame.locator('.rail button:visible')).toHaveCount(2);
+        await expect(frame.locator('.tables button:visible')).toHaveCount(2);
     };
     await expect.poll(currentTable).toBe('categories');
     await checkResourcePanel();
@@ -291,18 +308,18 @@ try {
     await expect(frame.locator('ol li')).toHaveCount(10);
     await expect(frame.locator('ol li code')).toHaveText(['1', '4', '9', '16', '25', '36', '49', '64', '81', '100']);
     await page.screenshot({ path: '.tmp/studio-top10.png' });
-    // Old hosts still send only the light/dark mode.
-    await page.evaluate(() => openStudio('versions', { mode: 'full', themeTokens: undefined }));
+    // Full mode owns its navigation and uses the same SDK channel to switch views.
+    await page.evaluate(() => openStudio('versions', { workspaceMode: 'full', themeTokens: undefined }));
     await expect(frame.getByRole('heading', { name: 'Versions' })).toBeVisible();
-    await checkResourcePanel();
+    await checkResourcePanel('Versions');
     await click('categories');
     await expect.poll(currentTable).toBe('categories');
     await expect(frame.locator('tbody tr')).toHaveCount(1);
     await click('products');
     await expect.poll(currentTable).toBe('products');
-    await openView('datasets');
+    await click('Datasets');
     await expect(frame.locator('.gallery')).toBeVisible();
-    await checkResourcePanel();
+    await checkResourcePanel('Datasets');
     await expect(frame.locator('.details')).toContainText('Product 001');
     await page.evaluate(() => theme('dark'));
     await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -315,7 +332,11 @@ try {
     await click('categories');
     await click('Record 1');
     await expect(frame.getByText('This table has no vector field.')).toBeVisible();
-    await page.evaluate(() => openStudio('versions', { mode: 'composed', theme: 'dark', locale: 'zh-CN', state: { table: 'products' } }));
+    await click('Explorer');
+    await expect.poll(() => page.locator('iframe').getAttribute('src')).toBe('about:blank');
+    await page.evaluate(() =>
+        openStudio('versions', { workspaceMode: 'composed', theme: 'dark', locale: 'zh-CN', state: { table: 'products' } }),
+    );
     await expect(frame.getByRole('heading', { name: '历史版本' })).toBeVisible();
     await expect(frame.locator('nav')).toHaveCount(0);
     await expect(frame.locator('tbody tr')).toHaveCount(2);
@@ -323,6 +344,19 @@ try {
     await click('显示数据表');
     await click('categories');
     await expect(frame.locator('tbody tr')).toHaveCount(1);
+    await page.setViewportSize({ width: 1240, height: 780 });
+    await page.evaluate(() =>
+        openStudio('datasets', {
+            workspaceMode: 'full',
+            locale: 'en',
+            methods: [],
+            state: { table: 'products', gallery: false, history: [], selected: null, filter: '' },
+        }),
+    );
+    await expect(frame.locator('nav button')).toHaveText(['Datasets', 'Explorer']);
+    await click('Record 1');
+    await expect(frame.locator('.details')).toBeVisible();
+    await expect(frame.getByRole('button', { name: 'Find similar' })).toHaveCount(0);
     assert.deepEqual(errors, []);
     console.log('Passed UI smoke test with a real database and the Dory SDK in', web ? 'an opaque web frame' : 'a desktop frame');
 } finally {

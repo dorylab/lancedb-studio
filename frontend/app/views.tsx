@@ -102,7 +102,7 @@ function label(row: Row, fallback: string) {
     return (typeof value === 'string' && !image(value)) || typeof value === 'number' ? String(value) : fallback;
 }
 
-export function Browser({ app, table, t, initial, save }: Props & { initial: ViewState; save: Save }) {
+export function Browser({ app, table, t, initial, save, canSearch }: Props & { initial: ViewState; save: Save; canSearch: boolean }) {
     const [history, setHistory] = useState<number[]>(() =>
         Array.isArray(initial.history) && initial.history.every((n) => Number.isSafeInteger(n) && n >= 0) ? initial.history : [],
     );
@@ -267,6 +267,7 @@ export function Browser({ app, table, t, initial, save }: Props & { initial: Vie
                     offset={offset + selected}
                     binary={binary}
                     vector={vector}
+                    canSearch={canSearch}
                     close={() => select(null)}
                 />
             )}
@@ -282,8 +283,9 @@ function Details({
     offset,
     binary,
     vector,
+    canSearch,
     close,
-}: Props & { row: Row; offset: number; binary?: string; vector?: string; close: () => void }) {
+}: Props & { row: Row; offset: number; binary?: string; vector?: string; canSearch: boolean; close: () => void }) {
     const [search, setSearch] = useState(false);
     const matches = useQuery({
         queryKey: ['matches', table, offset, vector],
@@ -314,18 +316,20 @@ function Details({
                     </div>
                 )}
                 <strong>{label(row, t.record + ' ' + (offset + 1))}</strong>
-                <button
-                    className="button primary"
-                    disabled={!vector || matches.isFetching}
-                    onClick={() => {
-                        setSearch(true);
-                        if (search) void matches.refetch();
-                    }}
-                >
-                    <ScanSearch />
-                    {t.similar}
-                </button>
-                {!vector && <small>{t.noVector}</small>}
+                {canSearch && (
+                    <button
+                        className="button primary"
+                        disabled={!vector || matches.isFetching}
+                        onClick={() => {
+                            setSearch(true);
+                            if (search) void matches.refetch();
+                        }}
+                    >
+                        <ScanSearch />
+                        {t.similar}
+                    </button>
+                )}
+                {canSearch && !vector && <small>{t.noVector}</small>}
                 {search && (
                     <section className="results">
                         <h2>{t.results}</h2>

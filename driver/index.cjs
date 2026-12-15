@@ -9,7 +9,7 @@ function capabilities() {
 }
 
 function hello() {
-    return { hostApi: 1, ...capabilities() };
+    return { protocolVersion: 1, ...capabilities() };
 }
 
 async function existingTables(directory, signal) {
