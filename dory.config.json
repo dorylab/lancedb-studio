@@ -1,0 +1,15 @@
+{
+    "frontend": {
+        "toolchain": "vite",
+        "root": "frontend"
+    },
+    "development": {
+        "data": "fixtures/data",
+        "services": "fixtures/services"
+    },
+    "backend": {
+        "language": "typescript",
+        "entry": "backend/src/index.ts",
+        "contract": "shared/contract.ts"
+    }
+}

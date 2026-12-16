@@ -1,8 +1,9 @@
 {
-    "schemaVersion": 1,
+    "$schema": "./.dory/generated/manifest.schema.json",
+    "schemaVersion": 2,
     "id": "dory.lancedb-studio",
     "name": "LanceDB Studio",
-    "version": "0.4.0",
+    "version": "1.0.0",
     "publisher": "dorylab",
     "apiVersion": 1,
     "type": "datasource",
@@ -17,8 +18,15 @@
                 "required": true
             }
         ],
-        "capabilities": ["catalog.list", "schema.read", "data.scan"],
-        "methods": ["searchSimilar", "listVersions"]
+        "capabilities": [
+            "catalog.list",
+            "schema.read",
+            "data.scan"
+        ],
+        "methods": [
+            "searchSimilar",
+            "listVersions"
+        ]
     },
     "ui": {
         "root": "frontend/out",
@@ -55,31 +63,53 @@
         ]
     },
     "backend": {
-        "runtime": "javascript",
-        "entry": "backend/index.js",
-        "contract": "backend/contract.json",
         "methods": {
             "listDatasets": {
-                "views": ["datasets", "versions"],
-                "permissions": ["catalog.list"]
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "catalog.list"
+                ]
             },
             "getDatasetPage": {
-                "views": ["datasets"],
-                "permissions": ["schema.read", "data.scan"]
+                "views": [
+                    "datasets"
+                ],
+                "permissions": [
+                    "schema.read",
+                    "data.scan"
+                ]
             },
             "getRecordDetails": {
-                "views": ["datasets"],
-                "permissions": ["schema.read", "data.scan"]
+                "views": [
+                    "datasets"
+                ],
+                "permissions": [
+                    "schema.read",
+                    "data.scan"
+                ]
             },
             "findSimilar": {
-                "views": ["datasets"],
-                "permissions": ["schema.read"],
-                "driverMethods": ["searchSimilar"]
+                "views": [
+                    "datasets"
+                ],
+                "permissions": [
+                    "schema.read"
+                ],
+                "driverMethods": [
+                    "searchSimilar"
+                ]
             },
             "getVersions": {
-                "views": ["versions"],
+                "views": [
+                    "versions"
+                ],
                 "permissions": [],
-                "driverMethods": ["listVersions"]
+                "driverMethods": [
+                    "listVersions"
+                ]
             }
         }
     }

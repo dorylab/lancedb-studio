@@ -1,10 +1,17 @@
 {
     "name": "lancedb-studio-driver",
     "private": true,
-    "version": "0.3.0",
-    "main": "index.cjs",
+    "version": "1.0.0",
     "dependencies": {
         "@lancedb/lancedb": "0.42.1",
         "apache-arrow": "21.1.0"
+    },
+    "type": "module",
+    "dory": {
+        "nativeBindings": {
+            "darwin-arm64": "@lancedb/lancedb-darwin-arm64",
+            "linux-arm64": "@lancedb/lancedb-linux-arm64-gnu",
+            "linux-x64": "@lancedb/lancedb-linux-x64-gnu"
+        }
     }
 }

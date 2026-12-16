@@ -1,18 +1,17 @@
-# Working on LanceDB Studio
+# LanceDB Studio
 
-Use the developer's language. Follow the [English](docs/develop.md), [简体中文](docs/develop.zh.md), [日本語](docs/develop.ja.md) or [Español](docs/develop.es.md) workflow. The optional `dory-app-dev` skill can run this workflow. A Dory source checkout is unnecessary.
+Read the guide in the user's language [English](README.md), [简体中文](README.zh.md), [日本語](README.ja.md), [Español](README.es.md). Use the optional `dory-app-dev` skill for changes from a feature request. Dory source is unnecessary.
 
-## Contract
+## Project
 
-- Preserve the `dory.lancedb-studio` App ID, `lancedb` driver ID and Dory App API v1 `datasource` type. Use the public `@getdory/app-sdk` 0.6.0. Inspect `dory.manifest.json` and the pinned package versions. Run `npm run --silent docs -- datasource --json` and `npm run --silent docs -- api.driver --json` for offline contracts.
-- The driver in `driver/` owns LanceDB access. Keep its handshake aligned with `catalog.list`, `schema.read`, `data.scan` and the methods `searchSimilar` and `listVersions`. Read existing tables only. Preserve limits, cancellation, pinned versions and independent connections. Never create a database on a failed open.
-- The frontend uses the SDK exclusively. Keep the React + Vite page entries and the stable SDK provider in `src/main.tsx`. Preserve static exports, Composed and Full layouts, Explorer navigation and per-view state. Update `src/i18n/strings.ts` for en, zh, ja and es including accessible labels, and keep the manifest's localized titles in sync. Use Dory tokens in `src/studio.css`. Leave identifiers, table names and record data unchanged.
+- This is a read-only Data Source App using Dory App API v1, schema 2 and the public `@getdory` 1.0.0 SDK packages. Preserve `dory.lancedb-studio`, `lancedb`, Datasets, Versions and the host Explorer. Composed navigation belongs to the Dory sidebar. In full mode Studio renders its own page controls.
+- React uses the stable DoryProvider in `frontend/src/main.tsx`, typed `useDory<BackendMethods>()`, TanStack Query and CSS Modules. Import generated types from `@dory/generated`. Keep themes, accessibility labels, all four dictionaries, localized menu titles and per-view state aligned.
+- Change Zod procedures in `shared/contract.ts`, then run `npm run generate`. Backend handlers in `backend/src/handlers` run in QuickJS with ES-only types and bound capabilities. Request only the necessary page, table and method grants. No arbitrary network requests or Node imports.
+- TypeScript under `driver/src` alone uses the native SDK. Maintain `catalog.list`, `schema.read`, `data.scan`, `searchSimilar` and `listVersions`. Validate existing local directories before connecting. Pin a table snapshot, check cancellation, page projections at 50 rows by default and bound previews. Never write to a user's database.
 
-- Add typed procedures to `shared/contract.ts` and handlers to `backend/index.ts`. Use `app.backend.invoke` in the UI, and bound `ctx.data.scan` or approved `ctx.driver.invoke` methods in handlers. Call `app.storage` and `app.workspace` from the frontend. Match each handler to the minimum page and driver grants. Never pass directories, raw vectors, credentials or real service tokens into a fixture.
+## Develop and verify
 
-## Run and deliver
-
-1. Use Node 24 on Apple Silicon macOS or glibc Linux x64/arm64. Run `npm ci --ignore-scripts`, `npm run setup:driver` and `npx --no-install playwright install --only-shell chromium` as needed. Use the Developer Kit prerelease package source while the pinned packages are unpublished.
-2. Run `npm run --silent preview -- --locale en --json` for the local fixture. Check table, gallery, details, similarity, history and translated controls. The trusted CLI runs the native driver with the user's OS permissions. Use only the sample fixture by default. For a requested Desktop session run `npm run dev -- --desktop`. Accessing a real directory requires separate explicit authorization.
-3. Run `npm test`, `npm run check`, `npm run build`, `npm run typecheck`, `npm run test:ui` and `npm run test:release`. Run `npm run lint` and keep builds on the target runner. Confirm the test fixture remains intact.
-4. Use `npm run package` to stage the native archive. Preserve the platform-aware packer, including locked driver installs and Linux stripping. Keep private keys outside the repository. Never sign a production build or publish without separate authorization. Return the preview and restart command, checks and results, target, archive path and limitations. Never share session secrets or real data.
+1. Use Node 24 and the two npm locks. Follow the local guide for prerelease tarballs. Run `npm run --silent docs -- datasource --json` and `npm run --silent docs -- api.driver --json`.
+2. Run `npm run preview -- --locale en --json`. Check both views in a browser, pagination, details, missing images, Top 10 similarity and history. Keep the default generated `fixtures/data` directory isolated. Never include secrets, real paths or database records in examples or diagnostics. Native development drivers run with the developer's OS permissions.
+3. Use `npm run dev -- --desktop` for explicit Desktop requests. Real data, external services, production signing and publication each need separate user authorization.
+4. Run `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run test:e2e`, `npm run check`, `npm run build`, and `npm run package`. Verify the platform-matched artifact and record missing platforms. Return the sample preview, restart command, checks and package location in the user's language. Never share a session token.
