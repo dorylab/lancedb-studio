@@ -28,11 +28,14 @@ test('Dory owns workspace navigation and offers Explorer after the two Studio pa
     assert.equal(manifest.version, require('../package.json').version);
     assert.equal(manifest.workspace.mode, 'composed');
     assert.equal(manifest.workspace.defaultView, 'datasets');
-    assert.deepEqual(manifest.workspace.views, [
-        { id: 'datasets', title: 'Datasets', path: '/datasets/' },
-        { id: 'versions', title: 'Versions', path: '/versions/' },
-        { id: 'explorer', builtin: 'dory.explorer' },
-    ]);
+    assert.deepEqual(
+        manifest.workspace.views.map(({ titleI18n, ...route }) => route),
+        [
+            { id: 'datasets', title: 'Datasets', path: '/datasets/' },
+            { id: 'versions', title: 'Versions', path: '/versions/' },
+            { id: 'explorer', builtin: 'dory.explorer' },
+        ],
+    );
 });
 
 test('test rejects absent, unrelated and symlink-only databases without creating anything', async (t) => {

@@ -41,7 +41,10 @@ try {
                 stdio: 'inherit',
             },
         );
-        await verifyPackage(join(work, version, mode), mode);
+        const output = join(work, version, mode);
+        await verifyPackage(output, mode);
+        // Release the previous archive and extracted native runtime before assembling the next layout.
+        await rm(output, { recursive: true, force: true });
     }
 } finally {
     await rm(work, { recursive: true, force: true });
@@ -96,6 +99,7 @@ async function verifyPackage(dir, mode) {
     await verifyMedia(dir, entry, revision, icon);
     const manifest = manifestSchema.parse(JSON.parse(await readFile(join(root, 'dory.manifest.json'), 'utf8')));
     assert.equal(manifest.workspace.mode, mode);
+    assert.deepEqual(manifest.workspace.views, JSON.parse(await readFile('dory.manifest.json', 'utf8')).workspace.views);
     assert.equal(manifest.apiVersion, 1);
     assert.equal(manifest.type, 'datasource');
     assert.equal(entry.apiVersion, manifest.apiVersion);

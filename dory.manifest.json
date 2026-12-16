@@ -19,8 +19,18 @@
         "mode": "composed",
         "defaultView": "datasets",
         "views": [
-            { "id": "datasets", "title": "Datasets", "path": "/datasets/" },
-            { "id": "versions", "title": "Versions", "path": "/versions/" },
+            {
+                "id": "datasets",
+                "title": "Datasets",
+                "titleI18n": { "zh": "数据集", "ja": "データセット", "es": "Conjuntos de datos" },
+                "path": "/datasets/"
+            },
+            {
+                "id": "versions",
+                "title": "Versions",
+                "titleI18n": { "zh": "历史版本", "ja": "バージョン履歴", "es": "Versiones" },
+                "path": "/versions/"
+            },
             { "id": "explorer", "builtin": "dory.explorer" }
         ]
     }

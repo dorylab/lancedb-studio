@@ -23,7 +23,7 @@ export function Status({ t, message, onRetry }: { t: Strings; message?: string; 
     );
 }
 
-export function Versions({ app, table, t, locale }: Props & { locale: string }) {
+export function Versions({ app, table, t }: Props) {
     const versions = useQuery({
         queryKey: ['versions', table],
         queryFn: ({ signal }) => app.driver.invoke<Version[]>('listVersions', { table }, { signal }),
@@ -31,7 +31,7 @@ export function Versions({ app, table, t, locale }: Props & { locale: string }) 
     if (versions.isPending) return <Status t={t} message={t.loading} />;
     if (versions.isError) return <Status t={t} onRetry={versions.refetch} />;
     if (versions.data.length === 0) return <Status t={t} message={t.versionsEmpty} />;
-    const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+    const time = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'medium' });
     return (
         <div className="scroller">
             <table className="versions">
@@ -51,7 +51,7 @@ export function Versions({ app, table, t, locale }: Props & { locale: string }) 
                                 </span>
                             </td>
                             <td>{time.format(new Date(v.timestamp))}</td>
-                            <td>{v.total ?? '—'}</td>
+                            <td>{v.total !== null && /^\d+$/.test(v.total) ? t.number(BigInt(v.total)) : '—'}</td>
                         </tr>
                     ))}
                 </tbody>
@@ -91,7 +91,11 @@ function Value({ value, t }: { value: unknown; t: Strings }) {
     if (image(value)) return <Thumbnail value={value} t={t} />;
     if (isDeferred(value)) {
         const item = value as { bytes?: number; length?: number };
-        return <span className="muted">{item.bytes !== undefined ? item.bytes + ' ' + t.bytes : item.length + ' ' + t.dimensions}</span>;
+        return (
+            <span className="muted">
+                {item.bytes !== undefined ? t.quantity(item.bytes, 'bytes') : t.quantity(item.length ?? 0, 'dimensions')}
+            </span>
+        );
     }
     const text = typeof value === 'string' ? value : JSON.stringify(value);
     return <span title={text.slice(0, 256)}>{text}</span>;
@@ -180,7 +184,7 @@ export function Browser({ app, table, t, initial, save, canSearch }: Props & { i
                         </button>
                     </div>
                     <small>
-                        {total ?? rows.length} {t.rows} · {fields.length} {t.fields}
+                        {t.quantity(total ?? rows.length, 'rows')} · {t.quantity(fields.length, 'fields')}
                     </small>
                 </div>
                 {rows.length === 0 ? (
@@ -196,7 +200,7 @@ export function Browser({ app, table, t, initial, save, canSearch }: Props & { i
                                         <div className="cover">
                                             <Thumbnail value={binary ? row[binary] : undefined} t={t} />
                                         </div>
-                                        <span className="cut">{label(row, t.record + ' ' + (offset + index + 1))}</span>
+                                        <span className="cut">{label(row, t.record + ' ' + t.number(offset + index + 1))}</span>
                                     </button>
                                 ))}
                             </div>
@@ -217,8 +221,8 @@ export function Browser({ app, table, t, initial, save, canSearch }: Props & { i
                                     {rows.map((row, index) => (
                                         <tr key={index} data-studio-row={index} aria-selected={index === selected} onClick={() => select(index)}>
                                             <td>
-                                                <button className="rowIndex" aria-label={t.record + ' ' + (offset + index + 1)}>
-                                                    {offset + index + 1}
+                                                <button className="rowIndex" aria-label={t.record + ' ' + t.number(offset + index + 1)}>
+                                                    {t.number(offset + index + 1)}
                                                 </button>
                                             </td>
                                             {fields.map((field) => (
@@ -237,7 +241,7 @@ export function Browser({ app, table, t, initial, save, canSearch }: Props & { i
                 )}
                 <footer>
                     <span>
-                        {rows.length ? offset + 1 : 0}–{nextOffset} {total !== undefined ? t.of + ' ' + total : ''}
+                        {t.number(rows.length ? offset + 1 : 0)}–{t.number(nextOffset)} {total !== undefined ? t.of + ' ' + t.number(total) : ''}
                     </span>
                     <button
                         className="button ghost icon"
@@ -315,7 +319,7 @@ function Details({
                         <Thumbnail value={values[binary]} t={t} />
                     </div>
                 )}
-                <strong>{label(row, t.record + ' ' + (offset + 1))}</strong>
+                <strong>{label(row, t.record + ' ' + t.number(offset + 1))}</strong>
                 {canSearch && (
                     <button
                         className="button primary"
@@ -344,7 +348,7 @@ function Details({
                                     <li key={item.rowId}>
                                         {binary && <Thumbnail value={item.row[binary]} t={t} />}
                                         <span className="cut">{label(item.row, item.rowId)}</span>
-                                        <code>{Number(item.distance.toPrecision(6))}</code>
+                                        <code>{t.formatDistance(item.distance)}</code>
                                     </li>
                                 ))}
                             </ol>

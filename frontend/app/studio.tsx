@@ -3,7 +3,7 @@
 import { createDoryApp, type AppContext, type DoryApp, type ViewState } from '@getdory/app-sdk';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Database, History, Layers, LockKeyhole, PanelLeft, Search, Table2, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Browser, Status, Versions } from './views';
 import { strings } from './strings';
 
@@ -29,6 +29,7 @@ export default function Studio({ view }: { view: View }) {
         const setTheme = (theme: string) => {
             document.documentElement.dataset.theme = theme;
         };
+        document.documentElement.lang = navigator.language;
         setLocale(navigator.language);
         setFailed(false);
         async function connect() {
@@ -65,7 +66,7 @@ export default function Studio({ view }: { view: View }) {
 }
 
 function Workspace({ app, context, restored, view }: Session & { view: View }) {
-    const t = strings(context.locale);
+    const t = useMemo(() => strings(context.locale), [context.locale]);
     const currentView = context.viewId === 'versions' || context.viewId === 'datasets' ? context.viewId : view;
     const tables = useQuery({ queryKey: ['tables'], queryFn: ({ signal }) => app.catalog.listTables({ signal }) });
     const [selected, setSelected] = useState(typeof restored.table === 'string' ? restored.table : '');
@@ -193,7 +194,7 @@ function Workspace({ app, context, restored, view }: Session & { view: View }) {
                     <Status t={t} message={tables.isPending ? t.loading : t.empty} />
                 ) : currentView === 'versions' ? (
                     canListVersions ? (
-                        <Versions app={app} key={table} table={table} t={t} locale={context.locale} />
+                        <Versions app={app} key={table} table={table} t={t} />
                     ) : (
                         <Status t={t} message={t.versionsUnavailable} />
                     )

@@ -12,8 +12,8 @@ const en = {
     emptyTable: 'This table has no records.',
     versionsEmpty: 'This table has no versions.',
     loading: 'Loading…',
-    rows: 'rows',
-    fields: 'fields',
+    rows: ['row', 'rows'],
+    fields: ['field', 'fields'],
     preview: 'Preview',
     readOnly: 'Read only',
     previous: 'Previous page',
@@ -36,8 +36,8 @@ const en = {
     version: 'Version',
     count: 'Rows',
     record: 'Record',
-    dimensions: 'values',
-    bytes: 'bytes',
+    dimensions: ['value', 'values'],
+    bytes: ['byte', 'bytes'],
     timer: 'Waiting for Dory…',
     saveError: 'Could not save your browsing position.',
     vectorError: 'Check that the selected record contains a valid vector.',
@@ -48,9 +48,9 @@ const en = {
     reveal: 'Load full value',
 };
 
-export type Strings = typeof en;
+type Dictionary = typeof en;
 
-const zh: Strings = {
+const zh: Dictionary = {
     datasets: '数据集',
     explorer: '资源浏览器',
     navigationError: '无法打开此视图。',
@@ -64,8 +64,8 @@ const zh: Strings = {
     emptyTable: '数据表暂无记录。',
     versionsEmpty: '数据表暂无历史版本。',
     loading: '正在加载…',
-    rows: '行',
-    fields: '列',
+    rows: ['行', '行'],
+    fields: ['列', '列'],
     preview: '预览',
     readOnly: '只读',
     previous: '上一页',
@@ -88,8 +88,8 @@ const zh: Strings = {
     version: '版本',
     count: '行数',
     record: '记录',
-    dimensions: '个值',
-    bytes: '字节',
+    dimensions: ['个值', '个值'],
+    bytes: ['字节', '字节'],
     timer: '正在连接 Dory…',
     saveError: '无法保存浏览位置。',
     vectorError: '请确认当前记录包含有效的向量。',
@@ -100,6 +100,131 @@ const zh: Strings = {
     reveal: '加载完整值',
 };
 
+const ja: Dictionary = {
+    datasets: 'データセット',
+    explorer: 'エクスプローラー',
+    navigationError: 'ビューを開けませんでした。',
+    versionsUnavailable: 'この接続ではバージョン履歴を表示できません。',
+    versions: 'バージョン履歴',
+    tables: 'テーブル',
+    table: '表',
+    gallery: 'ギャラリー',
+    search: 'テーブルを絞り込む',
+    empty: '該当するテーブルはありません',
+    emptyTable: 'このテーブルにレコードはありません。',
+    versionsEmpty: 'このテーブルにバージョン履歴はありません。',
+    loading: '読み込み中…',
+    rows: ['行', '行'],
+    fields: ['列', '列'],
+    preview: 'プレビュー',
+    readOnly: '読み取り専用',
+    previous: '前のページ',
+    next: '次のページ',
+    retry: '再試行',
+    failed: 'データを読み込めませんでした。',
+    unavailable: 'この接続を使用するには Dory からアプリを開いてください。',
+    details: 'レコードの詳細',
+    close: '閉じる',
+    similar: '類似レコードを検索',
+    results: '類似レコード',
+    distance: 'L2 距離の二乗',
+    noVector: 'このテーブルにベクトル列はありません。',
+    noResults: '他のレコードは見つかりませんでした。',
+    noImage: '画像なし',
+    unavailableImage: '画像をプレビューできません',
+    noValue: '値なし',
+    latest: '最新',
+    date: '作成日時',
+    version: 'バージョン',
+    count: '行数',
+    record: 'レコード',
+    dimensions: ['個の値', '個の値'],
+    bytes: ['バイト', 'バイト'],
+    timer: 'Dory に接続中…',
+    saveError: '閲覧位置を保存できませんでした。',
+    vectorError: '選択したレコードに有効なベクトルがあるか確認してください。',
+    of: '/',
+    tableList: 'テーブルを表示',
+    noImages: 'このテーブルに画像列はありません。',
+    image: '画像',
+    reveal: '値全体を読み込む',
+};
+
+const es: Dictionary = {
+    datasets: 'Conjuntos de datos',
+    explorer: 'Explorador',
+    navigationError: 'No se pudo abrir esta vista.',
+    versionsUnavailable: 'El historial de versiones no está disponible para esta conexión.',
+    versions: 'Versiones',
+    tables: 'Tablas',
+    table: 'Tabla',
+    gallery: 'Galería',
+    search: 'Filtrar tablas',
+    empty: 'No hay tablas que coincidan',
+    emptyTable: 'Esta tabla no contiene registros.',
+    versionsEmpty: 'Esta tabla no tiene versiones.',
+    loading: 'Cargando…',
+    rows: ['fila', 'filas'],
+    fields: ['campo', 'campos'],
+    preview: 'Vista previa',
+    readOnly: 'Solo lectura',
+    previous: 'Página anterior',
+    next: 'Página siguiente',
+    retry: 'Reintentar',
+    failed: 'No se pudieron cargar los datos.',
+    unavailable: 'Abre esta aplicación en Dory para acceder a la conexión.',
+    details: 'Detalles del registro',
+    close: 'Cerrar',
+    similar: 'Buscar registros similares',
+    results: 'Registros similares',
+    distance: 'Distancia L2 al cuadrado',
+    noVector: 'Esta tabla no tiene una columna vectorial.',
+    noResults: 'No se encontraron otros registros.',
+    noImage: 'Sin imagen',
+    unavailableImage: 'Vista previa no disponible',
+    noValue: 'Sin valor',
+    latest: 'Última',
+    date: 'Fecha de creación',
+    version: 'Versión',
+    count: 'Filas',
+    record: 'Registro',
+    dimensions: ['valor', 'valores'],
+    bytes: ['byte', 'bytes'],
+    timer: 'Conectando con Dory…',
+    saveError: 'No se pudo guardar la posición de lectura.',
+    vectorError: 'Comprueba que el registro seleccionado contenga un vector válido.',
+    of: 'de',
+    tableList: 'Mostrar tablas',
+    noImages: 'Esta tabla no tiene una columna de imágenes.',
+    image: 'Imagen',
+    reveal: 'Cargar valor completo',
+};
+
+const dictionaries = { en, zh, ja, es };
+
 export function strings(locale: string) {
-    return locale.startsWith('zh') ? zh : en;
+    const language = locale.toLowerCase().split(/[-_]/)[0];
+    const code = language === 'zh' || language === 'ja' || language === 'es' || language === 'en' ? language : 'en';
+    const dictionary = dictionaries[code];
+    // Dory can supply a regional locale. Keep that region when formatting dates and numbers.
+    let formatLocale: string = code;
+    if (code === language) {
+        try {
+            formatLocale = Intl.getCanonicalLocales(locale.replaceAll('_', '-'))[0];
+        } catch {
+            // A malformed region must not break rendering.
+        }
+    }
+    const number = new Intl.NumberFormat(formatLocale).format;
+    return {
+        ...dictionary,
+        locale: formatLocale,
+        number,
+        formatDistance: new Intl.NumberFormat(formatLocale, { maximumSignificantDigits: 6 }).format,
+        quantity(value: number, unit: 'rows' | 'fields' | 'dimensions' | 'bytes') {
+            return number(value) + ' ' + dictionary[unit][value === 1 ? 0 : 1];
+        },
+    };
 }
+
+export type Strings = ReturnType<typeof strings>;

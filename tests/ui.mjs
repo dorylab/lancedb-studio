@@ -84,7 +84,7 @@ try {
     await page.evaluate(
         ({ origin, prefix }) => {
             let nonce;
-            const frame = document.querySelector('iframe');
+            let frame = document.querySelector('iframe');
             const states = new Map();
             let ctx = {
                 connectionId: 'app_example',
@@ -113,6 +113,11 @@ try {
                 const previous = states.get(view);
                 const state = previous?.table === table ? previous : { table };
                 ctx = { ...ctx, ...options, viewId: view, state: { ...state, ...options.state } };
+                // A new host session mounts a fresh frame. Updating only the nonce hash leaves the old SDK session alive.
+                const next = document.createElement('iframe');
+                next.setAttribute('sandbox', frame.getAttribute('sandbox'));
+                frame.replaceWith(next);
+                frame = next;
                 nonce = prefix ? crypto.randomUUID() : '';
                 const suffix = prefix ? '#dory-nonce=' + nonce : '/';
                 frame.src = view === 'explorer' ? 'about:blank' : origin + prefix + '/' + view + suffix;
@@ -357,6 +362,34 @@ try {
     await click('Record 1');
     await expect(frame.locator('.details')).toBeVisible();
     await expect(frame.getByRole('button', { name: 'Find similar' })).toHaveCount(0);
+    for (const [locale, galleryLabel, detailsLabel, similar, latest, close] of [
+        ['ja-JP', 'ギャラリー', 'レコードの詳細', '類似レコードを検索', '最新', '閉じる'],
+        ['es-ES', 'Galería', 'Detalles del registro', 'Buscar registros similares', 'Última', 'Cerrar'],
+    ]) {
+        const [datasets, versions] = manifest.workspace.views.map((view) => view.titleI18n?.[locale.slice(0, 2)]);
+        await page.evaluate(
+            (locale) =>
+                openStudio('datasets', {
+                    workspaceMode: 'full',
+                    locale,
+                    methods: ['searchSimilar', 'listVersions'],
+                    state: { table: 'products', gallery: false, history: [], selected: null, filter: '' },
+                }),
+            locale,
+        );
+        await expect(frame.locator('html')).toHaveAttribute('lang', locale);
+        await expect(frame.locator('h1')).toHaveText(datasets);
+        await expect(frame.locator('nav button').nth(1)).toHaveText(versions);
+        await click(galleryLabel);
+        await frame.getByText('Product 001', { exact: true }).click();
+        await expect(frame.getByRole('complementary', { name: detailsLabel })).toBeVisible();
+        await click(similar);
+        await expect(frame.locator('ol li')).toHaveCount(10);
+        await click(close);
+        await click(versions);
+        await expect(frame.locator('h1')).toHaveText(versions);
+        await expect(frame.locator('.badge')).toHaveText(latest);
+    }
     assert.deepEqual(errors, []);
     console.log('Passed UI smoke test with a real database and the Dory SDK in', web ? 'an opaque web frame' : 'a desktop frame');
 } finally {
