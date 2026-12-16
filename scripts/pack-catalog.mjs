@@ -41,6 +41,7 @@ try {
             app.type !== manifest.type ||
             app.apiVersion !== manifest.apiVersion ||
             app.driverId !== manifest.driver.id ||
+            JSON.stringify(app.backend) !== JSON.stringify(manifest.backend) ||
             JSON.stringify(app.capabilities) !== JSON.stringify(manifest.driver.capabilities) ||
             JSON.stringify(app.methods) !== JSON.stringify(manifest.driver.methods) ||
             app.driverName !== manifest.driver.name ||

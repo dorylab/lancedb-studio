@@ -1,3 +1,4 @@
+import { probeBackend } from '@getdory/app-kit/testing.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, verify } from 'node:crypto';
@@ -105,6 +106,11 @@ async function verifyPackage(dir, mode) {
     assert.equal(entry.apiVersion, manifest.apiVersion);
     assert.equal(entry.type, manifest.type);
     assert.equal(entry.driverId, manifest.driver.id);
+    assert.deepEqual(entry.backend, manifest.backend);
+    await probeBackend(manifest, {
+        code: await readFile(join(root,manifest.backend.entry),'utf8'),
+        contract: JSON.parse(await readFile(join(root,manifest.backend.contract),'utf8')),
+    });
     assert.equal(entry.driverName, manifest.driver.name);
     assert.deepEqual(entry.capabilities, manifest.driver.capabilities);
     assert.deepEqual(entry.methods, manifest.driver.methods);

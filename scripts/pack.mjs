@@ -5,6 +5,7 @@ import { basename, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { create } from 'tar';
 import { manifestSchema, catalogSchema } from '@getdory/app-protocol';
+import { compileBackend } from '@getdory/app-kit/testing.mjs';
 import { currentTarget, filename, installDriver } from './platform.mjs';
 import { sha256, writeCatalog } from './catalog.mjs';
 
@@ -69,10 +70,19 @@ try {
     await copyFiles('assets/icon.png');
     await copyFiles('assets/studio.png');
     await copyFiles(manifest.ui.root);
+    const compiled = await compileBackend(process.cwd(), manifest);
+    const code = await readFile('dist/build/backend/index.js', 'utf8');
+    const contract = await readFile('dist/build/backend/contract.json', 'utf8');
+    if (compiled.code !== code || JSON.stringify(compiled.contract) !== JSON.stringify(JSON.parse(contract))) {
+        throw Error('Backend changed. Rebuild before packaging.');
+    }
+    await mkdir(join(stage, 'backend'));
+    await writeFile(join(stage, manifest.backend.entry), code);
+    await writeFile(join(stage, manifest.backend.contract), contract);
     for (const page of ['index.html', 'datasets/index.html', 'versions/index.html']) {
         const html = await readFile(join(stage, manifest.ui.root, page), 'utf8');
         const prefix = process.platform === 'linux' ? '/dory-app/' + manifest.id + '/' + version : '';
-        if (!html.includes('src="' + prefix + '/_next/static/')) {
+        if (!html.includes('src="' + prefix + '/assets/')) {
             throw new Error('Rebuild the frontend for ' + target + ' with STUDIO_VERSION=' + version);
         }
     }
@@ -119,6 +129,7 @@ try {
         arch: process.arch,
         apiVersion: manifest.apiVersion,
         type: manifest.type,
+        backend: manifest.backend,
         driverId: manifest.driver.id,
         capabilities: manifest.driver.capabilities,
         methods: manifest.driver.methods,

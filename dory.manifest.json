@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "id": "dory.lancedb-studio",
     "name": "LanceDB Studio",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "publisher": "dorylab",
     "apiVersion": 1,
     "type": "datasource",
@@ -10,11 +10,20 @@
         "id": "lancedb",
         "name": "LanceDB",
         "entry": "driver/index.cjs",
-        "fields": [{ "key": "directory", "kind": "directory", "required": true }],
+        "fields": [
+            {
+                "key": "directory",
+                "kind": "directory",
+                "required": true
+            }
+        ],
         "capabilities": ["catalog.list", "schema.read", "data.scan"],
         "methods": ["searchSimilar", "listVersions"]
     },
-    "ui": { "root": "frontend/out", "entry": "/" },
+    "ui": {
+        "root": "frontend/out",
+        "entry": "/"
+    },
     "workspace": {
         "mode": "composed",
         "defaultView": "datasets",
@@ -22,16 +31,56 @@
             {
                 "id": "datasets",
                 "title": "Datasets",
-                "titleI18n": { "zh": "数据集", "ja": "データセット", "es": "Conjuntos de datos" },
+                "titleI18n": {
+                    "zh": "数据集",
+                    "ja": "データセット",
+                    "es": "Conjuntos de datos"
+                },
                 "path": "/datasets/"
             },
             {
                 "id": "versions",
                 "title": "Versions",
-                "titleI18n": { "zh": "历史版本", "ja": "バージョン履歴", "es": "Versiones" },
+                "titleI18n": {
+                    "zh": "历史版本",
+                    "ja": "バージョン履歴",
+                    "es": "Versiones"
+                },
                 "path": "/versions/"
             },
-            { "id": "explorer", "builtin": "dory.explorer" }
+            {
+                "id": "explorer",
+                "builtin": "dory.explorer"
+            }
         ]
+    },
+    "backend": {
+        "runtime": "javascript",
+        "entry": "backend/index.js",
+        "contract": "backend/contract.json",
+        "methods": {
+            "listDatasets": {
+                "views": ["datasets", "versions"],
+                "permissions": ["catalog.list"]
+            },
+            "getDatasetPage": {
+                "views": ["datasets"],
+                "permissions": ["schema.read", "data.scan"]
+            },
+            "getRecordDetails": {
+                "views": ["datasets"],
+                "permissions": ["schema.read", "data.scan"]
+            },
+            "findSimilar": {
+                "views": ["datasets"],
+                "permissions": ["schema.read"],
+                "driverMethods": ["searchSimilar"]
+            },
+            "getVersions": {
+                "views": ["versions"],
+                "permissions": [],
+                "driverMethods": ["listVersions"]
+            }
+        }
     }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import manifest from '../dory.manifest.json' with { type: 'json' };
-import { strings } from '../frontend/app/strings.ts';
+import { strings } from '../src/i18n/strings.ts';
 
 test('the Dory sidebar and Studio use matching localized view titles', () => {
     for (const locale of ['en', 'zh', 'ja', 'es']) {

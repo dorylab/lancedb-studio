@@ -15,7 +15,7 @@ test('one verified catalog and media index cover all three targets and reject da
     const { privateKey, publicKey } = generateKeyPairSync('ed25519');
     const key = join(work, 'test.pem');
     await writeFile(key, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
-    const { id, name, version, publisher, apiVersion, type, driver } = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
+    const { id, name, version, publisher, apiVersion, type, driver, backend } = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
     const output = join(work, 'release');
     const pack = () =>
         execFileSync(process.execPath, ['scripts/pack-catalog.mjs', '--input', work, '--output', output, '--key', key, '--revision', '7'], {
@@ -38,6 +38,7 @@ test('one verified catalog and media index cover all three targets and reject da
             publisher,
             apiVersion,
             type,
+            backend,
             driverId: driver.id,
             capabilities: driver.capabilities,
             methods: driver.methods,
@@ -80,6 +81,10 @@ test('one verified catalog and media index cover all three targets and reject da
     const metadata = join(work, 'studio-linux-x64', 'entry.json');
     const original = await readFile(metadata, 'utf8');
     await writeFile(metadata, JSON.stringify({ ...JSON.parse(original), methods: ['unreviewed'] }));
+    assert.throws(pack, /Invalid backend scope/);
+    const altered = JSON.parse(original);
+    altered.backend.methods.listDatasets.permissions.push('kv.read');
+    await writeFile(metadata, JSON.stringify(altered));
     assert.throws(pack, /Inconsistent release metadata/);
     await writeFile(metadata, original);
     const file = join(work, 'studio-linux-x64', filename(version, 'linux-x64'));

@@ -2,7 +2,7 @@
 
 [English](develop.md) · [简体中文](develop.zh.md) · [日本語](develop.ja.md) · [Español](develop.es.md) · [Agent guide](../AGENTS.md)
 
-Studio is a read-only Dory data source app. Next.js exports the Datasets and Versions pages. The Node driver reads an existing LanceDB directory. Use Node 24 and npm on Apple Silicon macOS or glibc Linux x64/arm64. Linux requires GNU binutils.
+Studio is a read-only Dory data source app. React + Vite exports the Datasets and Versions pages. The Node driver reads an existing LanceDB directory. Use Node 24 and npm on Apple Silicon macOS or glibc Linux x64/arm64. Linux requires GNU binutils.
 
 ## Start with a sample database
 
@@ -17,12 +17,11 @@ Run these commands from the project root.
 ```sh
 npm ci --ignore-scripts
 npm run setup:driver
-npm --prefix frontend ci --ignore-scripts
 npm run docs -- datasource --locale en
 npm run preview -- --locale en
 ```
 
-The CLI creates the sample database in `.tmp/fixtures/A` on first use and runs the trusted project driver locally with your OS permissions. Choose **products → Gallery → Product 001 → Find similar**. Expect ten matches, IDs 2–11. Open **Versions** and select **products** to see both versions. Static exports reload the frame. Keep the CLI running and press Ctrl+C to stop.
+The CLI creates the sample database in `.tmp/fixtures/A` on first use and runs the trusted project driver locally with your OS permissions. Choose **products → Gallery → Product 001 → Find similar**. Expect ten matches, IDs 2–11. Open **Versions** and select **products** to see both versions. Changes under `src/` and `backend/` hot update independently. Changes to `shared/contract.ts` check both sides. Keep the CLI running and press Ctrl+C to stop.
 
 For Desktop on Apple Silicon macOS, run `npm run dev -- --desktop` and approve the project. Use `npm run doctor` to diagnose problems. Only after separate authorization, add `--directory /absolute/path` to that Desktop command to read an existing test copy. Never expose a real path to the frontend.
 
@@ -32,8 +31,8 @@ For Desktop on Apple Silicon macOS, run `npm run dev -- --desktop` and approve t
 
 Read [AGENTS.md](../AGENTS.md). Run `npm run --silent docs -- api.driver --locale en --json` for offline reference. For automation, `npm run --silent preview -- --locale en --json` streams one JSON event per line. Keep local URLs private.
 
-- Match `dory.manifest.json` to the driver handshake. Read the effective methods from `app.getContext()`. Use `data.scan` for rows and `driver.invoke` for `searchSimilar` and `listVersions`.
-- Update `frontend/app/strings.ts` and the localized manifest titles together. Dory owns Composed navigation. Studio renders Full navigation and uses the SDK to open Explorer. Keep host theme tokens, raw values and per-view state intact.
+- From the UI, call `app.backend.invoke` using the contract in `shared/contract.ts`. Only the isolated Backend calls `ctx.data.scan` and `ctx.driver.invoke`. The app requests no external service permission.
+- Update `src/i18n/strings.ts` and the localized manifest titles together. Dory owns Composed navigation. Studio renders Full navigation and uses the SDK to open Explorer. Keep host theme tokens, raw values and per-view state intact.
 
 ## Verify and package
 

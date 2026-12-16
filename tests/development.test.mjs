@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import manifest from '../dory.manifest.json' with { type: 'json' };
-import frontend from '../frontend/package.json' with { type: 'json' };
+import frontend from '../package.json' with { type: 'json' };
 
 test('each local guide opens the matching offline App API documentation', async () => {
     for (const locale of ['en', 'zh', 'ja', 'es']) {

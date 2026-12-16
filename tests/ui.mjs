@@ -7,6 +7,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { createFixture } from '../fixtures/create.cjs';
 import driver from '../driver/index.cjs';
+import { fromBuild, testHost } from './host.mjs';
 
 async function server(handler) {
     const listener = createServer(handler).listen(0, '127.0.0.1');
@@ -18,7 +19,7 @@ const tmp = await mkdtemp(join(tmpdir(), 'studio-ui-'));
 const connection = await driver.open({ directory: await createFixture(tmp, 'data', 0) });
 const root = resolve(process.env.STUDIO_TEST_OUT || 'frontend/out');
 const manifest = JSON.parse(await readFile('dory.manifest.json', 'utf8'));
-const web = process.platform === 'linux' || Boolean(process.env.STUDIO_TEST_OUT);
+const web = process.platform === 'linux' || process.env.STUDIO_WEB === '1' || Boolean(process.env.STUDIO_TEST_OUT);
 const prefix = web ? '/dory-app/' + manifest.id + '/' + (process.env.STUDIO_VERSION || manifest.version) : '';
 const contentTypes = { '.html': 'text/html;charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
 async function serveAssets(req, res) {
@@ -76,10 +77,8 @@ try {
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.exposeFunction('callDriver', async (method, params) => {
-        assert.ok(['listTables', 'describeTable', 'scan', 'invoke'].includes(method));
-        return connection[method](params);
-    });
+    const callBackend = testHost(manifest, await fromBuild(), connection);
+    await page.exposeFunction('callBackend', callBackend);
     await page.goto(host.origin);
     await page.evaluate(
         ({ origin, prefix }) => {
@@ -145,7 +144,10 @@ try {
                         let result;
                         if (method === 'getContext') {
                             const { state, ...context } = session;
-                            result = context;
+                            const methods = ['listDatasets', 'getDatasetPage', 'getRecordDetails'];
+                            if (context.methods.includes('searchSimilar')) methods.push('findSimilar');
+                            if (context.methods.includes('listVersions')) methods.push('getVersions');
+                            result = { ...context, backend: { methods, services: {} } };
                         } else if (method === 'getViewState') {
                             result = session.state;
                         } else if (method === 'openView') {
@@ -154,7 +156,14 @@ try {
                         } else if (method === 'saveViewState') {
                             session.state = params.state;
                             states.set(session.viewId, session.state);
-                        } else if (method !== 'ready') result = await window.callDriver(method, params);
+                        } else if (method === 'backend') {
+                            result = await window.callBackend(
+                                params,
+                                session.viewId,
+                                { capabilities: session.capabilities, methods: session.methods },
+                                session.locale,
+                            );
+                        } else if (method !== 'ready') throw new Error('Unexpected direct driver call');
                         port1.postMessage({ id, result });
                     } catch (error) {
                         port1.postMessage({ id, error: error.message });

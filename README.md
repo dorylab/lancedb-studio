@@ -19,7 +19,6 @@ Build on the target platform using Node 24 and npm 11. Linux also needs GNU binu
 ```sh
 npm ci --ignore-scripts
 npm run setup:driver
-npm --prefix frontend ci --ignore-scripts
 npx --no-install playwright install --with-deps --only-shell chromium
 npm test
 npm run build
@@ -30,17 +29,20 @@ npm run test:release
 
 ## Local development
 
-After the three dependency setup steps above, use `npm run dev` to open Studio in Dory Desktop. Use `npm run preview` to open a browser with sample data. The CLI creates a sample database in `.tmp/fixtures/A` on first use, runs the driver locally and reloads Studio after successful static builds. Press Ctrl+C to stop it. To try another existing database, run `npm run dev -- --desktop --directory /absolute/path`. Run `npm run doctor` for diagnostics and `npm run check` to verify the manifest, driver handshake and types.
+After the two dependency setup steps above, use `npm run dev` to open Studio in Dory Desktop. Use `npm run preview` to open a browser with sample data. The CLI creates a sample database in `.tmp/fixtures/A` on first use, runs the driver locally and hot updates the React frontend and isolated backend independently. Press Ctrl+C to stop it. To try another existing database, run `npm run dev -- --desktop --directory /absolute/path`. Run `npm run doctor` for diagnostics and `npm run check` to verify the manifest, driver handshake and types.
 
 Run `npm run package` to build a local, unsigned archive in `dist/local/<version>/composed/`. This keeps the local build separate from the catalog and archives staged by the release workflow.
 
 ## Acceptance tests
 
-The UI test loads the real static site with a test parent that implements the SDK message protocol and talks to a real local driver. Desktop uses a separate origin. Web uses an opaque sandbox, a per-navigation nonce and a MessageChannel initiated by Studio. The Web content security policy blocks direct network calls. It exercises paging, images, similarity, version history, theme changes, all four languages and narrow screens. The test parent simulates Dory switching between the two static pages and a placeholder for Explorer. It verifies that Studio renders its own navigation only in Full mode and that the second gallery page, selection, scroll position and table filter return after navigation. The release test builds the Composed and Full manifests in temporary directories, signs catalogs with a one-use key, checks both digests, detects modified content and runs each packaged native driver. Each driver reads all 123 records and checks the images, nearest neighbors and version history. A digest of the sample database must match before and after the test. These tests complement signed Electron acceptance in the Dory project.
+The UI test loads the real static site with a test parent that implements the SDK message protocol and runs the compiled QuickJS backend against a real local driver. Desktop uses a separate origin. Web uses an opaque sandbox, a per-navigation nonce and a MessageChannel initiated by Studio. The Web content security policy blocks direct network calls. It exercises paging, images, similarity, version history, theme changes, all four languages and narrow screens. The test parent simulates Dory switching between the two static pages and a placeholder for Explorer. It verifies that Studio renders its own navigation only in Full mode and that the second gallery page, selection, scroll position and table filter return after navigation. The release test builds the Composed and Full manifests in temporary directories, signs catalogs with a one-use key, checks both digests, detects modified content and runs each packaged native driver. Each driver reads all 123 records and checks the images, nearest neighbors and version history. A digest of the sample database must match before and after the test. These tests complement signed Electron acceptance in the Dory project.
 
 Run `npm run fixtures` for two fresh databases under `.tmp/fixtures/A` and `.tmp/fixtures/B`. Choose another destination with `npm run fixtures -- .tmp/demo`. The generator never replaces data. Both databases have a `products` table with 123 records, separate IDs, two committed versions, three-dimensional vectors, synthetic PNGs, nulls and invalid bytes. Select the first product in A and choose **Find similar**. Expect IDs 2–11 with squared L2 distances from 1 through 100. The categories table has no vector.
 
 ## Runtime contract
+
+- React, TypeScript and Vite compile the three static HTML entries for the host. The SDK provider starts in `src/main.tsx`. The UI uses the typed `app.backend.invoke` surface from `shared/contract.ts`. The sandboxed backend in `backend/` handles page requests, projected details, similarity and history through the current Driver session. It has no service or network grant.
+- Exercise the Web sandbox on macOS with `STUDIO_WEB=1 npm run build` and `STUDIO_WEB=1 npm run test:ui`, then repeat `npm run build` to restore Desktop paths before packaging. The native binding is always installed for the target platform by the release packer.
 
 - `dory.manifest.json` declares `type: "datasource"` and Dory App API v1. The native driver negotiates its own `protocolVersion` on startup. Only the Node driver reads the selected path. It verifies existing local tables before connecting, pins a version on the first read of each table and releases handles on close. Reconnect to pick up writes from other tools.
 - `scan` defaults to 50 records, stops at 200 records or the message size limit and accepts projected fields. Pass the returned `nextOffset` to continue. Embedded PNG, JPEG, GIF and WebP bytes can be viewed locally. Large binaries and long vectors use a compact placeholder until their record is selected. The UI never downloads external images.
@@ -52,7 +54,7 @@ Run `npm run fixtures` for two fresh databases under `.tmp/fixtures/A` and `.tmp
 
 ```sh
 npm run pack:app
-npm run pack:app -- --version 0.3.0 --key "$CATALOG_KEY_PATH" --revision 9 \
+npm run pack:app -- --version 0.4.0 --key "$CATALOG_KEY_PATH" --revision 9 \
     --changelog 'Browse read-only LanceDB databases in self-hosted Dory on Linux.'
 ```
 
@@ -69,7 +71,7 @@ The release workflow builds and tests three archives independently. A manual run
 To combine the archives locally, put each `.doryapp` and its matching `entry.json` under `artifacts/studio-darwin-arm64/`, `artifacts/studio-linux-x64/` and `artifacts/studio-linux-arm64/`. Run the following command with the next catalog revision and an unused output directory.
 
 ```sh
-npm run pack:catalog -- --version 0.3.0 --key "$CATALOG_KEY_PATH" --revision 9 --output dist/release
+npm run pack:catalog -- --version 0.4.0 --key "$CATALOG_KEY_PATH" --revision 9 --output dist/release
 ```
 
 This checks target metadata, byte sizes and SHA-256 against the three entries and signs the catalog and media index at one revision. Keep previous assets immutable for rollback. Use separate versions or separate test profiles for different layouts.
@@ -83,7 +85,7 @@ Run `npm run capture:media` after the static build to regenerate the four 2× pr
 For an existing release, generate just the media files from the original signed catalog and its adjacent `.sig` file. This verifies the catalog with the supplied key and leaves the archive and v1 catalog unchanged.
 
 ```sh
-npm run pack:media -- --catalog dist/0.3.0/composed/catalog.json \
+npm run pack:media -- --catalog dist/0.4.0/composed/catalog.json \
     --key "$CATALOG_KEY_PATH" --output .tmp/release-media
 ```
 

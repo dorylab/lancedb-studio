@@ -1,77 +1,24 @@
-'use client';
-
-import { createDoryApp, type AppContext, type DoryApp, type ViewState } from '@getdory/app-sdk';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import type { AppContext, DoryApp, ViewState } from '@getdory/app-sdk';
+import { useQuery } from '@tanstack/react-query';
 import { Database, History, Layers, LockKeyhole, PanelLeft, Search, Table2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Browser, Status, Versions } from './views';
-import { strings } from './strings';
+import type { contract } from '../shared/contract';
+import { Browser } from './datasets/Browser';
+import { Versions } from './versions/Versions';
+import { Status } from './Status';
+import { strings } from './i18n/strings';
 
-type View = 'datasets' | 'versions';
-type Session = { app: DoryApp; context: AppContext; restored: ViewState };
+export type View = 'datasets' | 'versions';
+export type Session = { app: DoryApp<typeof contract>; context: AppContext; restored: ViewState };
 
-export default function Studio({ view }: { view: View }) {
-    const [session, setSession] = useState<Session>();
-    const [failed, setFailed] = useState(false);
-    const [attempt, setAttempt] = useState(0);
-    const [client] = useState(
-        () =>
-            new QueryClient({
-                defaultOptions: { queries: { networkMode: 'always', retry: false, staleTime: Infinity, refetchOnWindowFocus: false } },
-            }),
-    );
-    const [locale, setLocale] = useState('en');
-
-    useEffect(() => {
-        const controller = new AbortController();
-        const { signal } = controller;
-        let dory: DoryApp | undefined;
-        const setTheme = (theme: string) => {
-            document.documentElement.dataset.theme = theme;
-        };
-        document.documentElement.lang = navigator.language;
-        setLocale(navigator.language);
-        setFailed(false);
-        async function connect() {
-            dory = await createDoryApp({ signal });
-            if (signal.aborted) return dory.app.dispose();
-            await dory.app.ready({ signal });
-            const [context, restored] = await Promise.all([dory.app.getContext({ signal }), dory.storage.get({ signal })]);
-            if (signal.aborted) return;
-            document.documentElement.lang = context.locale;
-            setTheme(context.theme);
-            dory.app.onThemeChange(setTheme);
-            setSession({ app: dory, context, restored });
-        }
-        connect().catch(() => {
-            if (!signal.aborted) setFailed(true);
-            dory?.app.dispose();
-        });
-        return () => {
-            controller.abort();
-            dory?.app.dispose();
-            client.clear();
-        };
-    }, [attempt, client]);
-
-    if (!session) {
-        const t = strings(locale);
-        return <Status t={t} message={failed ? t.unavailable : t.timer} onRetry={failed ? () => setAttempt((n) => n + 1) : undefined} />;
-    }
-    return (
-        <QueryClientProvider client={client}>
-            <Workspace {...session} view={view} />
-        </QueryClientProvider>
-    );
-}
-
-function Workspace({ app, context, restored, view }: Session & { view: View }) {
+export default function Workspace({ app, context, restored, view }: Session & { view: View }) {
     const t = useMemo(() => strings(context.locale), [context.locale]);
     const currentView = context.viewId === 'versions' || context.viewId === 'datasets' ? context.viewId : view;
-    const tables = useQuery({ queryKey: ['tables'], queryFn: ({ signal }) => app.catalog.listTables({ signal }) });
+    const tables = useQuery({ queryKey: ['tables'], queryFn: ({ signal }) => app.backend.invoke('listDatasets', {}, { signal }) });
     const [selected, setSelected] = useState(typeof restored.table === 'string' ? restored.table : '');
     const [filter, setFilter] = useState(typeof restored.filter === 'string' ? restored.filter : '');
-    const canListVersions = context.methods.includes('listVersions');
+    const canListVersions =
+        context.methods.includes('listVersions') && (currentView !== 'versions' || context.backend?.methods.includes('getVersions'));
     const [navigationError, setNavigationError] = useState(false);
     const [sidebar, setSidebar] = useState(false);
     const [saveError, setSaveError] = useState(false);
@@ -200,7 +147,7 @@ function Workspace({ app, context, restored, view }: Session & { view: View }) {
                     )
                 ) : (
                     <Browser
-                        canSearch={context.methods.includes('searchSimilar')}
+                        canSearch={context.backend?.methods.includes('findSimilar') === true}
                         key={table}
                         app={app}
                         table={table}
