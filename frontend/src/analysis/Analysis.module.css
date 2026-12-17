@@ -1,0 +1,188 @@
+.panel,
+.plot {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+}
+.tools,
+.summary,
+.legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+}
+.panel label,
+.panel button,
+.panel summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.panel button {
+    max-width: 205px;
+}
+.panel summary {
+    height: calc(8 * var(--control-spacing));
+    max-width: 205px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--background);
+    padding: 0 9px;
+    color: var(--foreground);
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.panel button[aria-pressed='true'] {
+    background: var(--studio-highlight);
+    color: var(--studio-highlight-text);
+}
+.panel svg {
+    width: calc(4 * var(--spacing));
+    height: calc(4 * var(--spacing));
+}
+.panel summary {
+    user-select: none;
+}
+.fields {
+    position: relative;
+}
+.fields > div {
+    display: grid;
+    position: absolute;
+    z-index: 4;
+    top: calc(100% + var(--spacing));
+    left: 0;
+    gap: 7px;
+    padding: 12px;
+    background: var(--background);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    box-shadow: var(--app-shadow, 0 6px 24px #0002);
+    max-height: 240px;
+    overflow: auto;
+}
+.summary {
+    background: var(--sidebar);
+    padding: 6px 14px;
+    font-variant-numeric: tabular-nums;
+}
+.message {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted-foreground);
+}
+.scroll {
+    flex: 1;
+    overflow: auto;
+}
+.scroll table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+    font-size: var(--text-xs);
+    text-align: left;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.scroll td,
+.scroll th {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+}
+.scroll th {
+    position: sticky;
+    top: 0;
+    background: var(--sidebar);
+    font-weight: var(--font-weight-medium);
+}
+.scroll tr:hover {
+    background: var(--muted);
+}
+.scroll button {
+    color: var(--primary);
+}
+.scroll p {
+    color: var(--muted-foreground);
+    margin: 16px;
+}
+.bins {
+    display: flex;
+    align-items: flex-end;
+    height: 30px;
+    gap: 2px;
+    width: 144px;
+}
+.bins span {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    background: var(--primary);
+    opacity: 0.74;
+}
+.top {
+    display: flex;
+    gap: 4px;
+    max-width: 245px;
+    overflow: auto;
+}
+.top span {
+    background: var(--muted);
+    padding: 2px 6px;
+    border-radius: min(var(--radius-sm), 4px);
+}
+.stage {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    min-height: 120px;
+    background: radial-gradient(var(--border) 0.8px, transparent 0.9px) center/22px 22px;
+}
+.stage canvas {
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+    position: absolute;
+    inset: 0;
+}
+.legend {
+    border-top: 1px solid var(--border);
+    border-bottom: none;
+    max-height: 74px;
+    overflow: auto;
+}
+.legend span {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+}
+.legend i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+.hover {
+    position: absolute;
+    pointer-events: none;
+    white-space: nowrap;
+    background: var(--foreground);
+    color: var(--background);
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+}
+.tools > small {
+    margin-left: auto;
+}

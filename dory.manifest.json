@@ -3,7 +3,7 @@
     "schemaVersion": 2,
     "id": "dory.lancedb-studio",
     "name": "LanceDB Studio",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "publisher": "dorylab",
     "apiVersion": 1,
     "type": "datasource",
@@ -21,11 +21,21 @@
         "capabilities": [
             "catalog.list",
             "schema.read",
-            "data.scan"
+            "data.scan",
+            "sql.query"
         ],
         "methods": [
             "searchSimilar",
-            "listVersions"
+            "listVersions",
+            "describeSnapshot",
+            "queryRows",
+            "readRow",
+            "searchRows",
+            "analyzeRows",
+            "snapshotSqlPage",
+            "exportRows",
+            "objectStorage",
+            "readRerankFields"
         ]
     },
     "ui": {
@@ -55,6 +65,10 @@
                     "es": "Versiones"
                 },
                 "path": "/versions/"
+            },
+            {
+                "id": "sql",
+                "builtin": "dory.sql-console"
             },
             {
                 "id": "explorer",
@@ -110,7 +124,155 @@
                 "driverMethods": [
                     "listVersions"
                 ]
+            },
+            "describeSnapshot": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [],
+                "driverMethods": [
+                    "describeSnapshot"
+                ]
+            },
+            "queryRows": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [],
+                "driverMethods": [
+                    "queryRows"
+                ]
+            },
+            "readRow": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [],
+                "driverMethods": [
+                    "readRow"
+                ]
+            },
+            "searchRows": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [],
+                "driverMethods": [
+                    "searchRows"
+                ]
+            },
+            "analyzeRows": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [],
+                "driverMethods": [
+                    "analyzeRows"
+                ]
+            },
+            "listSaved": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "kv.read"
+                ]
+            },
+            "saveItem": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "kv.read",
+                    "kv.write"
+                ]
+            },
+            "deleteItem": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "kv.write"
+                ]
+            },
+            "exportRows": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [],
+                "driverMethods": [
+                    "exportRows"
+                ]
+            },
+            "getReplay": {
+                "views": [
+                    "datasets"
+                ],
+                "permissions": [
+                    "kv.read"
+                ]
+            },
+            "readSqlLibrary": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "kv.read"
+                ]
+            },
+            "writeSqlLibrary": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "kv.read",
+                    "kv.write"
+                ]
+            },
+            "listModels": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "ai.models.read"
+                ]
+            },
+            "embedQuery": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "ai.embed",
+                    "data.export"
+                ]
+            },
+            "rerankRows": {
+                "views": [
+                    "datasets",
+                    "versions"
+                ],
+                "permissions": [
+                    "ai.rerank",
+                    "data.export"
+                ],
+                "driverMethods": [
+                    "readRerankFields"
+                ]
             }
         }
-    }
+    },
+    "minHostVersion": "0.40.1"
 }

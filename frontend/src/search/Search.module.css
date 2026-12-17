@@ -1,0 +1,115 @@
+.source,
+.groupHeader,
+.metrics,
+.ratings {
+    display: flex;
+    align-items: center;
+    gap: calc(2 * var(--spacing));
+}
+.source {
+    flex: 1 1 20rem;
+    min-width: min(100%, 16rem);
+    flex-wrap: wrap;
+}
+.source [data-slot='select-trigger'] {
+    width: auto;
+    max-width: 12rem;
+}
+.source :is(input, textarea) {
+    flex: 1 1 9rem;
+    min-width: 0;
+}
+.source textarea {
+    min-height: calc(8 * var(--spacing));
+    max-height: 6rem;
+}
+.single {
+    display: contents;
+}
+.single fieldset,
+.group fieldset {
+    border: none;
+    margin: 0;
+    min-width: 0;
+}
+.groups {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(min(22rem, 100%), 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
+}
+.group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    container-type: inline-size;
+}
+.group + .group {
+    border-left: 1px solid var(--border);
+}
+.group > div:has(> fieldset) {
+    width: 100%;
+    height: auto;
+    flex: 1;
+    border: none;
+}
+.groupHeader,
+.metrics {
+    padding: calc(2 * var(--spacing)) calc(3 * var(--spacing));
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-xs);
+}
+.groupHeader > b {
+    font-size: var(--text-sm);
+}
+.metrics {
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+}
+.configToggle {
+    justify-content: space-between;
+    padding: calc(2 * var(--spacing)) calc(3 * var(--spacing));
+    font-size: var(--text-xs);
+    background: var(--muted);
+    border-radius: 0;
+}
+.configToggle[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+}
+.score {
+    display: grid;
+    text-align: end;
+}
+.up,
+.score strong {
+    color: var(--studio-highlight-text);
+}
+.ratings {
+    gap: 0;
+}
+.ratings button[aria-pressed='true'] {
+    color: var(--studio-highlight-text);
+}
+.ratings svg {
+    width: calc(3.5 * var(--spacing));
+    height: calc(3.5 * var(--spacing));
+}
+
+.description {
+    min-height: calc(11 * var(--spacing));
+    padding-block: var(--spacing);
+}
+.description > div {
+    margin-left: auto;
+}
+@container (max-width:28rem) {
+    .description:has(> div) small {
+        display: none;
+    }
+    .ratings button {
+        padding-inline: 2px;
+    }
+}

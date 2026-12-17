@@ -3,6 +3,7 @@ import type { Table } from '@lancedb/lancedb';
 
 export interface Snapshot {
     table: Table;
+    version: number;
     fields: readonly Field[];
     total: number;
 }
@@ -20,7 +21,7 @@ export function byteLength(value: unknown) {
     return Buffer.byteLength(JSON.stringify(value));
 }
 
-function imageMime(bytes: Buffer) {
+export function imageMime(bytes: Buffer) {
     if (bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'image/png';
     if (bytes.subarray(0, 3).toString('hex') === 'ffd8ff') return 'image/jpeg';
     if (/^GIF8[79]a$/.test(bytes.subarray(0, 6).toString('latin1'))) return 'image/gif';
@@ -28,7 +29,29 @@ function imageMime(bytes: Buffer) {
     return null;
 }
 
-export function preview(value: unknown, detail = false, depth = 0): unknown {
+// Only inline database bytes are considered. Never turn a dataset string
+// into a filesystem path or a network request.
+function mediaMime(bytes: Buffer) {
+    if (bytes.length < 12) return null;
+    const prefix = bytes.toString('latin1', 0, 4);
+    if (prefix === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WAVE') return 'audio/wav';
+    if (prefix === 'fLaC') return 'audio/flac';
+    if (prefix.startsWith('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe6) === 0xe2)) return 'audio/mpeg';
+    if (prefix === 'OggS') {
+        const header = bytes.toString('latin1', 0, 128);
+        if (header.includes('theora')) return 'video/ogg';
+        if (header.includes('vorbis') || header.includes('OpusHead')) return 'audio/ogg';
+    }
+    if (bytes.readUInt32BE(0) === 0x1a45dfa3 && bytes.toString('latin1', 4, 128).includes('webm')) return 'video/webm';
+    if (bytes.toString('latin1', 4, 8) === 'ftyp') {
+        const brand = bytes.toString('latin1', 8, 12);
+        if (/^M4[AB] $/.test(brand)) return 'audio/mp4';
+        if (/^(isom|iso[2-9]|mp4[12]|avc1|M4V )$/.test(brand)) return 'video/mp4';
+    }
+    return null;
+}
+
+export function preview(value: unknown, detail = false, depth = 0, playback = false): unknown {
     if (value === null || value === undefined) return null;
     if (typeof value === 'bigint') return String(value);
     if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
@@ -37,8 +60,10 @@ export function preview(value: unknown, detail = false, depth = 0): unknown {
     if (value instanceof Date) return value.toISOString();
     if (value instanceof Uint8Array) {
         const bytes = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
-        const mime = imageMime(bytes);
-        if (!mime || bytes.length > (detail ? 3_000_000 : 120_000)) return { bytes: bytes.length, mime };
+        const image = imageMime(bytes);
+        const mime = image ?? mediaMime(bytes);
+        if (!mime || (!image && !(detail && playback)) || bytes.length > (detail ? 3_000_000 : 120_000))
+            return { bytes: bytes.length, mime };
         return 'data:' + mime + ';base64,' + bytes.toString('base64');
     }
     if (depth >= 5) return '…';
@@ -55,7 +80,7 @@ export function preview(value: unknown, detail = false, depth = 0): unknown {
     );
 }
 
-function projection(fields: Snapshot['fields'], columns?: string[]) {
+export function projection(fields: Snapshot['fields'], columns?: string[]) {
     const names = fields.map((field) => field.name);
     if (columns === undefined) return names;
     if (

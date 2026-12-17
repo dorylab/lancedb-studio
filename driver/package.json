@@ -1,10 +1,13 @@
 {
     "name": "lancedb-studio-driver",
     "private": true,
-    "version": "1.0.0",
+    "version": "1.1.0",
     "dependencies": {
         "@lancedb/lancedb": "0.42.1",
-        "apache-arrow": "21.1.0"
+        "apache-arrow": "21.1.0",
+        "jpeg-js": "0.4.4",
+        "pngjs": "7.0.0",
+        "umap-js": "1.4.0"
     },
     "type": "module",
     "dory": {
@@ -13,5 +16,8 @@
             "linux-arm64": "@lancedb/lancedb-linux-arm64-gnu",
             "linux-x64": "@lancedb/lancedb-linux-x64-gnu"
         }
+    },
+    "devDependencies": {
+        "@types/pngjs": "6.0.5"
     }
 }

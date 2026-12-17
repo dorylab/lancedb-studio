@@ -2,35 +2,75 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-Read-only Dory App for local LanceDB tables. In Datasets, select **products → Gallery → Product 001 → Find similar**. The generated fixture has 123 rows, 10 nearest records (IDs 2–11), two missing or corrupt images and two historical versions. Use the Dory sidebar to switch to Versions or the built-in Explorer.
+LanceDB Studio 1.1.0 is a read-only Dory app. Start with a mislabelled image, find similar training examples, compare indexed and exact retrieval, and save the records you want to review. No model credentials are needed for the sample.
 
-## Local setup
+[Table](assets/studio-table.png) · [Gallery](assets/studio-gallery.png) · [Search comparison](assets/studio-similar.png) · [Embeddings](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [Save a query](assets/studio-sql-save.png) · [Version history](assets/studio-history.png) · [Filters](assets/studio-filter.png) · [Dark mode](assets/studio-filter-dark.png) · [Explorer](assets/studio-explorer.png) · [Version differences](assets/studio-versions.png)
 
-Use Node 24 and npm on Apple Silicon macOS or glibc Linux x64/arm64. Before npm publication set `KIT` to the folder containing the matching six release tarballs. The first install of other dependencies may need the network.
+## Start the offline demo
+
+Use Node 24 and npm on Apple Silicon macOS or glibc Linux x64/arm64. The matching SDK and App Kit are pinned in `vendor/`. Installing other dependencies may need network access.
 
 ```sh
-for file in "$KIT"/*.tgz; do npm cache add "$file"; done
 npm ci --ignore-scripts --prefer-offline
 npm run setup:driver
 npm run generate
-npm run preview -- --locale en
+npm run demo:preview -- --locale en
 ```
 
-The sample directory is generated under `fixtures/data`. Dory runs the native driver with your OS account. Use only the sample until you explicitly grant a separate directory. Run `npm run dev -- --desktop` to pair with Dory and approve the project. Stop with Ctrl+C.
+The preview uses a disposable project. It loads `fixtures/demo/data` if present, otherwise it generates its own sample. Run `npm run demo` once to prepare a reusable copy. Press Ctrl+C to stop. The native development driver runs with your OS permissions. Keep real directories and services separate until explicitly authorized.
 
-## Development
+## Investigate an incorrect label
 
-Start from the public blank-datasource template. The React pages use `frontend/src`. Shared Zod contracts generate `@dory/generated` client types. Edit the isolated TypeScript handlers in `backend/src/handlers` or the independent native driver in `driver/src`. Save a component to refresh it in the browser. A Backend update replaces the handler while the open page stays mounted. Use the Inspector to check the revision.
+1. Open **Datasets → images → Gallery**. Among 5,000 synthetic tokens, the round amber token with `id = 1` is labelled `Square`. Open it and choose **Find similar** with `image_embedding`.
+2. Add `split = train` in **Search** after choosing the seed, which belongs to the evaluation split. Run Top 20 with cosine distance, enable comparison with an exact scan, and inspect missing rows and rank changes. Check the execution plan and copy the JavaScript SDK query. Opting into runtime analysis executes the search again.
+3. Try a full-text search for `amber` on `caption`. Hybrid search combines text and vector rankings with reciprocal rank fusion. Image vectors use pooled pixel colors and `text_embedding` uses hashed words.
+4. In **Versions**, compare the current snapshot with `baseline` (4,900 records, no indexes) and `indexed` (before 100 records were appended). Replaying a vector search on another version reuses the source vector. The original record may appear because internal row IDs are scoped to a snapshot.
+5. Inspect schema and index coverage, run statistics, or project a sample with PCA or UMAP in 2D or 3D. Select points, save a review set, and export snapshot IDs as JSON or selected scalar columns as CSV or JSONL.
+
+## Search Playground
+
+[Compare two searches](assets/playground.png) · [Dory Desktop](assets/playground-desktop.png) · [Field authorization](assets/playground-consent.png) · [Semantic search on Web](assets/playground-web.png)
+
+Open **Datasets → images → Search**. Enter `amber triangle` as query text and choose `text_embedding`. The offline preview uses the same 64-dimensional word hash as the demo. Confirm the matching vector space. Add a comparison, choose Hybrid for B, enable the reranker on `caption` and run all groups.
+
+Compare up to four groups. Reranking follows retrieval and optional RRF fusion. Select up to eight text fields and 200 candidates, with limits of 4 KiB per document and 512 KiB in total. Rate the pooled results to see Precision and nDCG. Partial matches count as relevant for Precision. ANN Recall compares indexed results with the exact scan before reranking. Saved experiments include settings, labels and metrics. Query text is opt-in. Re-enter raw vectors and run manually after opening. Labels are specific to the query and snapshot.
+
+Use an AI-capable Dory 0.40.1 or later. In **Settings → AI providers**, add OpenAI-compatible embedding and Cohere or Jina reranking models to a provider. Test them and set defaults by purpose. Check the first-use consent prompt. Revoke access in the App Center backend settings or development inspector. Always match the model used for the column, even when dimensions agree.
+
+For a local test run `npm run retrieval` and `npm run retrieval:server`. Connect Desktop to `fixtures/retrieval/data`. Use an OpenAI-compatible provider at `http://127.0.0.1:8787/v1` with no key. Use `crc32-words-64` with `words.vector`, or `apple-sentence-en-v1` with `sentences.vector`. The latter serves only the supplied English queries and document text, using 512-dimensional Apple NaturalLanguage vectors precomputed locally with `fixtures/retrieval-embeddings.swift`. Try `Photographing stars at night`. Select `term-overlap` via the Cohere or Jina protocol with `body` for offline reranking. Stop the server with Ctrl+C.
+
+## Host features and limits
+
+Updated Dory hosts open the connection in **SQL Console** when available and fall back to **Datasets**. The sidebar lists the available **SQL Console** and **Explorer** views before **Datasets** and **Versions**. Select v1 of `images` and choose **Open in SQL Console** in the toolbar. Run `SELECT count(*) FROM images` to see 4,900 rows. Switch to v4 in the console and run it again to see 5,000.
+
+Use **+** in the table tree to include up to four tables. Choose a version for each one. **Save Query** (⌘S or Ctrl+S) stores the SQL and its pinned versions in **My Queries**. With an installed connection and the required permissions, select **Add to knowledge base** to share it. Reopen it from **Queries** to use the same snapshots. Development sessions keep personal queries locally.
+
+The standalone App Kit preview shows an embedded **SQL** tab when snapshot queries are available. Its saved queries are separate from those in Dory's console. The npm lockfile pins the Dory UI package in `vendor/`.
+
+Core browsing and search work with the pinned kit. SQL, direct downloads and media playback require a compatible host. For the isolated demo, supply the absolute path to an upgraded App Kit CLI with its dependencies installed.
 
 ```sh
+DORY_APP_CLI=/path/to/upgraded/app-kit/src/cli.mjs npm run demo:preview -- --locale en
+```
+
+- DuckDB accepts a read-only SELECT or WITH query over selected scalar snapshots. Input is capped at 200,000 rows or 64 MiB. Up to 1,000 result rows are displayed. You can preview the export when file downloads are unavailable.
+- Search accepts a source row or a pasted vector and returns at most 200 hits. Text search needs an existing full-text index. Projections sample up to 20,000 rows with a 24-million-component budget.
+- JPEG and PNG covers are generated on demand for supported inputs up to 8 MB and 8 megapixels. Original image, audio and video previews are limited to 3 MB each and depend on browser codecs. External blob URIs are never fetched by the viewer.
+- A selection holds up to 5,000 row IDs. Each connection supports 24 saved queries or selections per user, up to 144 KiB per item. A response or export must fit within 4 MiB including overhead. Preview storage is temporary.
+- S3, MinIO, Agent and MCP access depend on Dory host configuration and authorization. Keep credentials in the host. The demo only reads local fixtures.
+
+## Develop and test
+
+For the smaller regression sample, run the standard preview and stop it before continuing. `fixtures/data` contains 123 products, two unavailable images and two versions. **products → Gallery → Product 001 → Find similar** returns IDs 2–11.
+
+```sh
+npm run preview -- --locale en
 npm run docs -- datasource --locale en
 npm run docs -- api.driver --locale en
 npm run doctor -- --locale en
 ```
 
-Ask an Agent to improve missing-image accessibility, keep the four locales and themes, test the sample and report the preview URL and package path.
-
-## Verify and package
+The React views live in `frontend/src`, isolated TypeScript handlers in `backend/src/handlers` and the native driver in `driver/src`. After changing `shared/contract.ts` run `npm run generate` to refresh `@dory/generated`. Use `npm run dev -- --desktop` for an approved development pairing. Check the active revision in the Inspector.
 
 ```sh
 npm run typecheck
@@ -44,4 +84,12 @@ npm run build
 npm run package
 ```
 
-Build on the target platform. Linux needs GNU binutils for strip. App Kit selects the locked native binding in `driver/package.json` and creates `.dory/build` and the local `dist/*.doryapp`. Publish and sign only under separate authorization.
+Build on the target platform. Linux requires GNU binutils for `strip`. App Kit selects the locked native binding and writes `.dory/build` and `dist/*.doryapp`. Signing and publication need separate authorization.
+
+See [driver benchmarks](docs/benchmarks.md) for two local runs with 100,000 768-dimensional vectors and one million scalar rows. Run `node scripts/benchmark.mjs` to reproduce. Measurements exclude rendering and network latency.
+
+Run the browser tests with the upgraded Kit to include a cross-table query and a JSONL download.
+
+```sh
+DORY_APP_CLI=/path/to/upgraded/app-kit/src/cli.mjs npm run test:e2e
+```

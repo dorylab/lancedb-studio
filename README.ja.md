@@ -2,35 +2,75 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-ローカルの LanceDB を読み取り専用で閲覧します。データセットで **products → ギャラリー → Product 001 → 類似レコードを検索** を選択します。サンプルは 123 行で、類似する 10 件の ID は 2〜11 です。欠損・破損画像が 2 件あり、履歴には 2 バージョンがあります。Dory のサイドバーから履歴と組み込みの Explorer を開けます。
+LanceDB Studio 1.1.0 は Dory 用の読み取り専用データソースアプリです。誤ったラベルが付いた画像から類似する学習データを探し、インデックス検索と全件走査の結果を比較して、確認したいレコードを保存できます。サンプルにモデルの API キーは不要です。
 
-## サンプルの起動
+[テーブル](assets/studio-table.png) · [ギャラリー](assets/studio-gallery.png) · [検索結果の比較](assets/studio-similar.png) · [ベクトル空間](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [クエリの保存](assets/studio-sql-save.png) · [バージョン履歴](assets/studio-history.png) · [フィルター](assets/studio-filter.png) · [ダークモード](assets/studio-filter-dark.png) · [エクスプローラー](assets/studio-explorer.png) · [バージョン差分](assets/studio-versions.png)
 
-Apple Silicon Mac または glibc 版 Linux x64/arm64 で Node 24 と npm を使います。npm 公開前は対応する 6 個のパッケージを置いたディレクトリを `KIT` に設定します。初回の依存関係インストールにはネットワークが必要な場合があります。
+## オフラインデモを起動する
+
+Apple Silicon Mac または glibc 版 Linux x64/arm64 で Node 24 と npm を使います。対応する SDK と App Kit は `vendor/` に含まれます。
 
 ```sh
-for file in "$KIT"/*.tgz; do npm cache add "$file"; done
 npm ci --ignore-scripts --prefer-offline
 npm run setup:driver
 npm run generate
-npm run preview -- --locale ja
+npm run demo:preview -- --locale ja
 ```
 
-サンプルは `fixtures/data` に作成されます。ネイティブドライバーは OS のユーザー権限で動作します。実データのディレクトリは個別に許可してください。`npm run dev -- --desktop` で Dory を起動し、プロジェクトを承認します。停止は Ctrl+C です。
+プレビューは一時プロジェクトで動作します。`fixtures/demo/data` があればコピーして使い、なければ一時プロジェクトにサンプルを生成します。再利用する場合は `npm run demo` を一度実行します。停止は Ctrl+C です。ネイティブドライバーは OS のユーザー権限で動作します。実データのディレクトリと外部サービスは個別に許可してください。
 
-## 開発
+## 誤ったラベルを調べる
 
-公開テンプレート blank-datasource を利用しています。React 画面は `frontend/src`、共有 Zod 契約から生成する型は `@dory/generated`、隔離された TypeScript ハンドラーは `backend/src/handlers`、ネイティブドライバーは `driver/src` にあります。コンポーネントは保存時に更新されます。Backend だけの更新では画面は維持されます。Inspector でリビジョンを確認できます。
+1. **データセット → images → ギャラリー** を開きます。自動生成した 5,000 枚の図形のうち、`id = 1` の琥珀色の円には `Square` というラベルが付いています。画像を開き、`image_embedding` を選んで **類似レコードを検索** をクリックします。
+2. 元の画像は評価用です。画像を選んだ後で **検索** に `split = train` を追加し、コサイン距離で上位 20 件を取得します。全件走査との比較を有効にして、漏れや順位の変化を確認します。実行計画の表示や JavaScript SDK コードのコピーもできます。実行時の分析を選ぶと検索を再実行します。
+3. `caption` で `amber` を全文検索します。ハイブリッド検索では、全文検索とベクトル検索の順位を RRF で統合します。画像ベクトルは画素の色を集計して作り、`text_embedding` は単語のハッシュから作ります。
+4. **バージョン履歴** から、最新のスナップショットを `baseline`（4,900 件、インデックスなし）と `indexed`（100 件追加する前の状態）と比較します。別のバージョンで再実行すると元のベクトルが使われます。内部行 ID の有効範囲は各スナップショットなので、元のレコードが結果に含まれることがあります。
+5. スキーマ、インデックスのカバー率、統計を確認します。PCA または UMAP の 2D・3D 散布図で点を選び、確認用に保存します。バージョンと行 ID の一覧は JSON 形式、選択したスカラー列は CSV または JSONL 形式で出力できます。
+
+## 検索実験
+
+[検索結果の比較](assets/playground.png) · [Dory Desktop](assets/playground-desktop.png) · [フィールドの送信許可](assets/playground-consent.png) · [Web のセマンティック検索](assets/playground-web.png)
+
+**データセット → images → 検索** で `text_embedding` を選び、`amber triangle` を入力します。プレビューでは同じ 64 次元の単語ハッシュを使います。モデルの一致を確認して比較グループを追加し、B でハイブリッド検索と `caption` の再ランキングを有効にして一括実行します。
+
+最大 4 グループを比較できます。再ランキングは最大 200 件、8 列、1 件あたり 4 KiB、合計 512 KiB までです。全結果を評価すると Precision と nDCG が表示されます。実験の設定と評価を保存でき、検索文の保存は任意です。再実行は手動で、評価はスナップショットごとに独立しています。
+
+AI 対応の Dory 0.40.1 以降の設定で OpenAI 互換の埋め込みと Cohere または Jina 互換の再ランキングを追加します。初回に送信範囲を確認し、アプリセンターで許可を取り消せます。
+
+ローカルでは `npm run retrieval` と `npm run retrieval:server` を実行し、`fixtures/retrieval/data` に接続します。OpenAI 互換の URL は `http://127.0.0.1:8787/v1` でキーは不要です。`words.vector` には `crc32-words-64`、`sentences.vector` には Apple の計算済みモデル `apple-sentence-en-v1` と例文 `Photographing stars at night` を使います。再ランキングは `term-overlap` と `body` を指定します。
+
+## ホスト機能と上限
+
+新版の Dory で接続すると、**SQL コンソール** が利用可能な場合はその画面が開き、利用できない場合は **データセット** が開きます。サイドバーには、利用可能な **SQL コンソール** と **エクスプローラー** が **データセット** と **バージョン履歴** より先に表示されます。`images` の v1 を選び、ツールバーの **SQL コンソールで開く** をクリックします。`SELECT count(*) FROM images` を実行すると 4,900 行、コンソールで v4 に切り替えて再実行すると 5,000 行と表示されます。
+
+テーブルツリーの **+** で最大 4 テーブルを選び、それぞれのバージョンを指定できます。⌘S または Ctrl+S で SQL と各テーブルのバージョンを個人用クエリに保存します。インストール済みの接続で権限がある場合は、ナレッジベースにも追加できます。クエリ一覧から開くと元のスナップショットが復元されます。開発セッションでは個人用クエリをローカルに保存します。
+
+App Kit の単独プレビューでは、スナップショットのクエリが利用できる場合に **SQL** タブが表示されます。プレビューと Dory コンソールのクエリは別々に保存されます。npm のロックファイルは `vendor/` にある Dory UI パッケージを指定しています。
+
+固定版の Kit で基本の閲覧と検索ができます。SQL、直接ダウンロード、音声と動画の再生には対応するホストが必要です。新しい Kit の依存関係をインストールし、CLI の絶対パスを指定してデモを実行できます。
 
 ```sh
+DORY_APP_CLI=/path/to/upgraded/app-kit/src/cli.mjs npm run demo:preview -- --locale ja
+```
+
+- DuckDB は選択したスナップショットのスカラー列に対し、読み取り専用の SELECT または WITH を 1 文実行できます。入力の上限は 20 万行、64 MiB で、表示は最大 1,000 行です。ダウンロードできない環境では出力内容をプレビューできます。
+- 既存の行または貼り付けたベクトルから最大 200 件を検索します。全文検索には既存の全文インデックスが必要です。次元削減は最大 20,000 行、ベクトル要素の合計は最大 2,400 万です。
+- JPEG・PNG は 8 MB、800 万画素まで必要に応じてサムネイルを生成します。画像原本、音声、動画のプレビューは各 3 MB までです。再生可能な形式はブラウザーに依存します。外部 Blob URI は開きません。
+- 選択できる行は最大 5,000 件です。ユーザーごとに 1 接続あたり検索条件や選択を合計 24 件まで保存でき、各項目は最大 144 KiB です。応答や出力は通信時の付加情報を含めて 4 MiB 以内に収めてください。プレビューの保存領域は一時的です。
+- S3、MinIO、Agent、MCP の利用には Dory ホストでの設定と承認が必要です。認証情報はホストで管理します。デモではローカルサンプルだけを使います。
+
+## 開発と検証
+
+通常のプレビューでは `fixtures/data` に 123 件の商品、欠損・破損画像 2 件、2 バージョンを生成します。**products → ギャラリー → Product 001 → 類似レコードを検索** で ID 2〜11 が返ります。プレビューを止めてから、ドキュメントと診断のコマンドを実行します。
+
+```sh
+npm run preview -- --locale ja
 npm run docs -- datasource --locale ja
 npm run docs -- api.driver --locale ja
 npm run doctor -- --locale ja
 ```
 
-Agent に画像がない場合の読み上げを改善し、4 言語とテーマを維持してサンプルをテストし、プレビュー URL とパッケージを報告するよう依頼できます。
-
-## 検証とパッケージ作成
+React 画面は `frontend/src`、隔離された TypeScript ハンドラーは `backend/src/handlers`、ネイティブドライバーは `driver/src` にあります。`shared/contract.ts` を変更したら `npm run generate` で `@dory/generated` を更新します。デスクトップと接続するには `npm run dev -- --desktop` を実行して Dory で承認します。Inspector でリビジョンを確認できます。
 
 ```sh
 npm run typecheck
@@ -44,4 +84,12 @@ npm run build
 npm run package
 ```
 
-対象プラットフォームでビルドしてください。Linux では strip 用の GNU binutils が必要です。App Kit が `driver/package.json` の固定済みネイティブ依存を選択し、`.dory/build` と `dist/*.doryapp` を作成します。署名と公開には個別の許可が必要です。
+対象プラットフォームでビルドしてください。Linux では `strip` 用の GNU binutils が必要です。App Kit は固定されたネイティブ依存を選び、`.dory/build` と `dist/*.doryapp` を生成します。署名と公開には個別の許可が必要です。
+
+[ドライバーのベンチマーク](docs/benchmarks.md)には 768 次元のベクトル 10 万件とスカラー行 100 万件を使ったローカル測定 2 回分を掲載しています。`node scripts/benchmark.mjs` で再現できます。画面描画とネットワーク遅延は含みません。
+
+新しい Kit でブラウザーテストを実行すると、テーブルの結合と JSONL のダウンロードも検証します。
+
+```sh
+DORY_APP_CLI=/path/to/upgraded/app-kit/src/cli.mjs npm run test:e2e
+```

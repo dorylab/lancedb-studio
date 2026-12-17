@@ -1,3 +1,4 @@
+import { studioMessages } from './studio';
 const en = {
     datasets: 'Datasets',
     explorer: 'Explorer',
@@ -218,6 +219,7 @@ export function strings(locale: string) {
     const number = new Intl.NumberFormat(formatLocale).format;
     return {
         ...dictionary,
+        ...studioMessages(code),
         locale: formatLocale,
         number,
         formatDistance: new Intl.NumberFormat(formatLocale, { maximumSignificantDigits: 6 }).format,

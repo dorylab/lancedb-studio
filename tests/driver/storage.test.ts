@@ -1,0 +1,117 @@
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { test, expect } from 'vitest';
+import { open } from '../../driver/src';
+import { connectObjectStore } from '../../driver/src/storage';
+
+test('remote bindings require a scoped bucket, endpoint and credentials', async () => {
+    const config = {
+        bucket: 'local-data',
+        region: 'us-east-1',
+        prefix: '../../other',
+        accessKeyId: '',
+        secretAccessKey: '',
+        pathStyle: true,
+    };
+    await expect(connectObjectStore(config)).rejects.toThrow('Invalid storage');
+    await expect(
+        connectObjectStore({
+            ...config,
+            prefix: 'test',
+            endpoint: 'http://untrusted.invalid/path',
+            accessKeyId: randomUUID(),
+            secretAccessKey: randomUUID(),
+        }),
+    ).rejects.toThrow('Invalid endpoint');
+});
+
+test.skipIf(!process.env.STUDIO_MINIO_BINARY)(
+    'read a scoped MinIO catalog and query a pinned snapshot',
+    async ({ onTestFinished }) => {
+        const temp = await mkdtemp(join(tmpdir(), 'studio-minio-'));
+        const bucket = 'test-samples';
+        await mkdir(join(temp, bucket));
+        const server = createServer();
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const a = server.address();
+        if (!a || typeof a === 'string') throw Error('port');
+        const address = '127.0.0.1:' + a.port;
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+        const endpoint = 'http://' + address;
+        const accessKeyId = randomUUID().replaceAll('-', '').slice(0, 18),
+            secretAccessKey = randomUUID(),
+            region = 'us-east-1';
+        const processHandle = spawn(process.env.STUDIO_MINIO_BINARY!, ['server', temp, '--address', address, '--quiet'], {
+            stdio: 'ignore',
+            env: {
+                HOME: temp,
+                MINIO_ROOT_USER: accessKeyId,
+                MINIO_ROOT_PASSWORD: secretAccessKey,
+                MINIO_BROWSER: 'off',
+                MINIO_UPDATE: 'off',
+            },
+        });
+        onTestFinished(async () => {
+            if (processHandle.exitCode === null && processHandle.signalCode === null) {
+                const end = once(processHandle, 'exit');
+                processHandle.kill();
+                await end;
+            }
+            await rm(temp, { recursive: true, force: true });
+        });
+        for (let i = 0; i < 120; i++) {
+            if ((await fetch(endpoint + '/minio/health/ready').catch(() => null))?.ok) break;
+            if (i === 119) throw Error('Local MinIO failed to start');
+            await delay(120);
+        }
+        const storage = { bucket, prefix: 'demo', endpoint, accessKeyId, secretAccessKey, region, pathStyle: true };
+        const db = createRequire(new URL('../../driver/package.json', import.meta.url))('@lancedb/lancedb');
+        const writer = await db.connect('s3://' + bucket + '/demo', {
+            storageOptions: {
+                aws_endpoint: endpoint,
+                aws_access_key_id: accessKeyId,
+                aws_secret_access_key: secretAccessKey,
+                aws_virtual_hosted_style_request: 'false',
+                aws_region: region,
+                allow_http: 'true',
+            },
+        });
+        const t = await writer.createTable('images', [
+            { id: 1, vector: [1, 0] },
+            { id: 2, vector: [0.98, 0.02] },
+        ]);
+        t.close();
+        writer.close();
+        const connection = await open({ directory: '', storage });
+        try {
+            expect(connection.listTables({})).toEqual(['images']);
+            const info = (await connection.invoke({ method: 'describeSnapshot', args: { table: 'images' } })) as { version: number };
+            const hits = (await connection.invoke({
+                method: 'searchRows',
+                args: {
+                    table: 'images',
+                    version: info.version,
+                    rowId: '0',
+                    mode: 'vector',
+                    metric: 'l2',
+                    columns: ['id'],
+                    vectorColumn: 'vector',
+                    limit: 1,
+                },
+            })) as { rows: { row: { id: number } }[] };
+            expect(hits.rows[0].row.id).toBe(2);
+            await expect(connection.scan({ table: '../other' })).rejects.toThrow('Unknown table');
+        } finally {
+            await connection.close();
+        }
+    },
+    45000,
+);

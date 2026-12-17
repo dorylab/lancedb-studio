@@ -1,0 +1,82 @@
+.wrap {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+}
+.actions,
+.sources {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+}
+.sources {
+    background: var(--sidebar);
+    font-size: var(--text-xs);
+}
+.spacer {
+    flex: 1;
+}
+.wrap textarea {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+    height: clamp(110px, 20vh, 240px);
+    min-height: 80px;
+    background: var(--background);
+    color: var(--foreground);
+    font: var(--editor-font-size) / var(--editor-line-height) var(--editor-font-family);
+    padding: 14px 18px;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    resize: vertical;
+}
+.scroll {
+    flex: 1;
+    overflow: auto;
+    min-height: 120px;
+}
+.wrap table {
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 100%;
+    text-align: left;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.wrap th,
+.wrap td {
+    max-width: 440px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 7px 12px;
+}
+.wrap th {
+    position: sticky;
+    top: 0;
+    background: var(--sidebar);
+    font-weight: var(--font-weight-medium);
+}
+.wrap tbody tr:hover {
+    background: var(--muted);
+}
+.message {
+    color: var(--muted-foreground);
+    margin: auto;
+    padding: 22px;
+    text-align: center;
+}
+.wrap [data-slot='select-trigger'] {
+    max-width: 215px;
+}
+.sources span {
+    display: inline-flex;
+    gap: 4px;
+}

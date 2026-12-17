@@ -10,7 +10,7 @@ import manifest from '../../dory.manifest.json';
 test('only approved read-only features are advertised', () => {
     const { capabilities, methods } = manifest.driver;
     expect(hello()).toEqual({ protocolVersion: 1, capabilities, methods });
-    expect(manifest.workspace.views.map((view) => view.id)).toEqual(['datasets', 'versions', 'explorer']);
+    expect(manifest.workspace.views.map((view) => view.id)).toEqual(['datasets', 'versions', 'sql', 'explorer']);
     expect(manifest.workspace.mode).toBe('composed');
 });
 test('rejects missing, remote and symlink-only paths without creating a database', async ({ onTestFinished }) => {
