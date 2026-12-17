@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-LanceDB Studio 1.1.0 es una aplicación de solo lectura para Dory. Parte de una imagen mal etiquetada, busca ejemplos de entrenamiento similares y compara los resultados del índice con una búsqueda exacta. Guarda los ejemplos que quieras revisar. La muestra funciona sin credenciales de modelos.
+LanceDB Studio 1.1.1 es una aplicación de solo lectura para Dory. Parte de una imagen mal etiquetada, busca ejemplos de entrenamiento similares y compara los resultados del índice con una búsqueda exacta. Guarda los ejemplos que quieras revisar. La muestra funciona sin credenciales de modelos.
 
 [Tabla](assets/studio-table.png) · [Galería](assets/studio-gallery.png) · [Comparar búsquedas](assets/studio-similar.png) · [Vectores](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [Guardar consulta](assets/studio-sql-save.png) · [Historial de versiones](assets/studio-history.png) · [Filtros](assets/studio-filter.png) · [Modo oscuro](assets/studio-filter-dark.png) · [Explorador](assets/studio-explorer.png) · [Diferencias entre versiones](assets/studio-versions.png)
 

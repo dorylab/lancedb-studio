@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-LanceDB Studio 1.1.0 は Dory 用の読み取り専用データソースアプリです。誤ったラベルが付いた画像から類似する学習データを探し、インデックス検索と全件走査の結果を比較して、確認したいレコードを保存できます。サンプルにモデルの API キーは不要です。
+LanceDB Studio 1.1.1 は Dory 用の読み取り専用データソースアプリです。誤ったラベルが付いた画像から類似する学習データを探し、インデックス検索と全件走査の結果を比較して、確認したいレコードを保存できます。サンプルにモデルの API キーは不要です。
 
 [テーブル](assets/studio-table.png) · [ギャラリー](assets/studio-gallery.png) · [検索結果の比較](assets/studio-similar.png) · [ベクトル空間](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [クエリの保存](assets/studio-sql-save.png) · [バージョン履歴](assets/studio-history.png) · [フィルター](assets/studio-filter.png) · [ダークモード](assets/studio-filter-dark.png) · [エクスプローラー](assets/studio-explorer.png) · [バージョン差分](assets/studio-versions.png)
 

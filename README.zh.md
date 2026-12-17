@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-LanceDB Studio 1.1.0 是 Dory 的只读数据源应用。你可以从一张标错的图片出发，查找相似训练样本，对比索引检索和精确扫描，再把需要复核的记录保存下来。运行示例无需模型密钥。
+LanceDB Studio 1.1.1 是 Dory 的只读数据源应用。你可以从一张标错的图片出发，查找相似训练样本，对比索引检索和精确扫描，再把需要复核的记录保存下来。运行示例无需模型密钥。
 
 [表格](assets/studio-table.png) · [图库](assets/studio-gallery.png) · [检索对比](assets/studio-similar.png) · [向量空间](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [保存查询](assets/studio-sql-save.png) · [历史版本](assets/studio-history.png) · [筛选](assets/studio-filter.png) · [深色模式](assets/studio-filter-dark.png) · [资源浏览](assets/studio-explorer.png) · [版本差异](assets/studio-versions.png)
 

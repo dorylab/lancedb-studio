@@ -1,7 +1,7 @@
 {
     "name": "lancedb-studio-driver",
     "private": true,
-    "version": "1.1.0",
+    "version": "1.1.1",
     "dependencies": {
         "@lancedb/lancedb": "0.42.1",
         "apache-arrow": "21.1.0",
