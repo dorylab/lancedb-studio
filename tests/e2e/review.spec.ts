@@ -36,22 +36,7 @@ test('review a mislabeled image against the training split and export a brushed 
             await expect(frame.getByRole('listitem').first()).toContainText('Amber Round #2');
             await expect(frame.getByText(/Recall@20/)).toBeVisible();
 
-            if (process.env.DORY_APP_CLI) {
-                await button('SQL').click();
-                await frame.getByRole('combobox', { name: 'Join another table' }).click();
-                await frame.getByRole('option', { name: 'categories', exact: true }).click();
-                await frame
-                    .locator('textarea[aria-label="SQL"]')
-                    .fill(
-                        "SELECT c.name, count(*) AS n FROM images i JOIN categories c ON i.category_id=c.id WHERE i.split='train' GROUP BY c.name",
-                    );
-                await button('Format').click();
-                await button('Run query').click();
-                await expect(frame.locator('tbody tr')).toHaveCount(5);
-                const counts = await frame.locator('tbody td:last-child').allTextContents();
-                expect(counts.reduce((sum, n) => sum + Number(n), 0)).toBe(4615);
-            }
-
+            await expect(button('SQL')).toHaveCount(0);
             await button('Embeddings').click();
             const canvas = frame.locator('canvas');
             await expect(canvas).toBeVisible({ timeout: 15_000 });

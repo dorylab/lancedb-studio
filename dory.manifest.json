@@ -221,25 +221,6 @@
                     "kv.read"
                 ]
             },
-            "readSqlLibrary": {
-                "views": [
-                    "datasets",
-                    "versions"
-                ],
-                "permissions": [
-                    "kv.read"
-                ]
-            },
-            "writeSqlLibrary": {
-                "views": [
-                    "datasets",
-                    "versions"
-                ],
-                "permissions": [
-                    "kv.read",
-                    "kv.write"
-                ]
-            },
             "listModels": {
                 "views": [
                     "datasets",

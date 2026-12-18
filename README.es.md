@@ -45,7 +45,7 @@ La versión actualizada de Dory abre la conexión en la **Consola SQL** si está
 
 Usa **+** en el árbol para incluir hasta cuatro tablas y elige una versión de cada una. Con ⌘S o Ctrl+S guardas el SQL y las versiones en tus consultas. En una conexión instalada, con los permisos necesarios, puedes compartir la consulta en la base de conocimiento. Al abrirla desde la lista de consultas se recuperan las mismas versiones. Las sesiones de desarrollo solo guardan consultas personales en local.
 
-La vista previa independiente del App Kit incluye una pestaña **SQL** si permite consultar versiones. Las consultas guardadas en la vista previa y en la consola de Dory se almacenan por separado. El archivo de bloqueo de npm fija el paquete de interfaz de Dory de `vendor/`.
+Abre una conexión instalada en Dory para ejecutar y guardar SQL. La vista previa sin la consola de Dory permite explorar y buscar datos. Las consultas guardadas en el editor anterior no se migran automáticamente.
 
 El Kit incluido admite la exploración y la búsqueda. SQL, las descargas directas y la reproducción de audio y vídeo requieren un host compatible. Para probar estas funciones, instala las dependencias del Kit actualizado y especifica la ruta absoluta de su CLI.
 

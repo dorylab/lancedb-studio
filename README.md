@@ -45,7 +45,7 @@ Updated Dory hosts open the connection in **SQL Console** when available and fal
 
 Use **+** in the table tree to include up to four tables. Choose a version for each one. **Save Query** (⌘S or Ctrl+S) stores the SQL and its pinned versions in **My Queries**. With an installed connection and the required permissions, select **Add to knowledge base** to share it. Reopen it from **Queries** to use the same snapshots. Development sessions keep personal queries locally.
 
-The standalone App Kit preview shows an embedded **SQL** tab when snapshot queries are available. Its saved queries are separate from those in Dory's console. The npm lockfile pins the Dory UI package in `vendor/`.
+Open an installed connection in Dory to run and save SQL. Standalone previews without Dory's SQL Console support dataset browsing and search. Queries previously saved in the embedded editor are not automatically migrated.
 
 Core browsing and search work with the pinned kit. SQL, direct downloads and media playback require a compatible host. For the isolated demo, supply the absolute path to an upgraded App Kit CLI with its dependencies installed.
 

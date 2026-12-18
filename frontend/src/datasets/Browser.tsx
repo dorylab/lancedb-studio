@@ -11,7 +11,6 @@ import {
     ChartColumn,
     Database,
     Download,
-    FileCode2,
     History,
     ListChecks,
     RefreshCcw,
@@ -43,29 +42,25 @@ import { Details } from '../records/Details';
 import { Versions } from '../versions/Versions';
 import { Status } from '../Status';
 import { Analysis } from '../analysis/Analysis';
-import { SqlConsole } from '../sql/SqlConsole';
 import { Search, searchProjection, type SearchRun } from '../search/Search';
 import { Structure } from './Structure';
 import { Data } from './Data';
 import { ExportDialog, Library, SaveDialog } from './Library';
 
 type BrowserProps = Props & {
-    tables: string[];
     initial: ViewState;
     save: Save;
     versions: boolean;
     header: HTMLElement | null;
     onOpenSql?: (version: number) => void;
-    showSqlTab: boolean;
 };
 type Ref = { version?: number; tag?: string; item?: Item; sequence: number };
-type Tab = 'data' | 'structure' | 'indexes' | 'retrieve' | 'sql' | 'embeddings' | 'statistics';
+type Tab = 'data' | 'structure' | 'indexes' | 'retrieve' | 'embeddings' | 'statistics';
 const tabs = {
     data: Table2,
     retrieve: ScanSearch,
     structure: TableProperties,
     indexes: Database,
-    sql: FileCode2,
     embeddings: ScatterChart,
     statistics: ChartColumn,
 };
@@ -322,14 +317,12 @@ function Workbench({
     app,
     table,
     t,
-    tables,
     snapshot,
     initial,
     save,
     item,
     replay,
     openItem,
-    showSqlTab,
 }: BrowserProps & { snapshot: Snapshot; item?: Item; openItem: (item: Item) => void; replay: (query: Query) => void }) {
     const context = useDoryContext();
     const methods = context.backend?.methods ?? [];
@@ -340,7 +333,6 @@ function Workbench({
         retrieve: !canSearch,
         structure: false,
         indexes: false,
-        sql: !showSqlTab,
         embeddings: !available('analyzeRows'),
         statistics: !available('analyzeRows'),
     };
@@ -519,9 +511,6 @@ function Workbench({
                                 save={canSave ? setDialog : undefined}
                             />
                         </div>
-                    )}
-                    {tab === 'sql' && showSqlTab && (
-                        <SqlConsole app={app} table={table} version={version} locale={t.locale} tables={tables} />
                     )}
                     {(tab === 'embeddings' || tab === 'statistics') && (
                         <Analysis

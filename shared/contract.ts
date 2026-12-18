@@ -164,15 +164,7 @@ export type RowPage = z.output<typeof page>;
 export type SearchInput = z.output<typeof searchInput>;
 export type SearchResult = z.output<typeof searchResult>;
 export type SavedItem = z.output<typeof item>;
-const sqlRecord = snapshot.extend({
-    name: z.string().min(1).max(80),
-    sql: z.string().min(1).max(32768),
-    sources: z.array(snapshot).max(3),
-});
-export type SqlRecord = z.output<typeof sqlRecord>;
 export const contract = defineContract({
-    readSqlLibrary: procedure({ input: snapshot, output: z.array(sqlRecord) }),
-    writeSqlLibrary: procedure({ input: z.object({ entry: sqlRecord, remove: z.boolean() }), output: z.array(sqlRecord) }),
     getReplay: procedure({ input: z.object({ id: z.string().length(36) }), output: searchInput.nullable() }),
     listDatasets: procedure({ input: z.object({}), output: z.array(z.string()) }),
     getDatasetPage: procedure({

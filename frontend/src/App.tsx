@@ -49,8 +49,7 @@ function Workspace({ app, context, restored, view }: Session & { view: View }) {
         context.methods.includes('listVersions') && (currentView !== 'versions' || context.backend?.methods.includes('getVersions'));
     const builtins = context.availableBuiltinViews;
     const canOpenSql = builtins?.includes('dory.sql-console') ?? context.methods.includes('openSnapshotConsole');
-    // The standalone App Kit preview uses the sample connection and cannot mount Dory's workspace.
-    const showSqlTab = !canOpenSql && context.methods.includes('querySnapshotSql') && (!builtins || context.connectionId === 'sample');
+
     const [navigationError, setNavigationError] = useState(false);
     const [header, setHeader] = useState<HTMLDivElement | null>(null);
     const [sidebar, setSidebar] = useState(false);
@@ -234,8 +233,6 @@ function Workspace({ app, context, restored, view }: Session & { view: View }) {
                     <Browser
                         header={header}
                         onOpenSql={canOpenSql ? (version) => openView('dory.sql-console', version) : undefined}
-                        showSqlTab={showSqlTab}
-                        tables={tables.data ?? []}
                         versions={currentView === 'versions'}
                         key={table}
                         app={app}
