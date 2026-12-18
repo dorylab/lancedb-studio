@@ -62,7 +62,6 @@ const labels = {
     retrieve: ['Search', '检索', '検索', 'Búsqueda'],
     embeddings: ['Embeddings', '向量空间', '埋め込み', 'Vectores'],
     statistics: ['Statistics', '统计', '統計', 'Estadísticas'],
-    sql: ['SQL', 'SQL', 'SQL', 'SQL'],
     openSql: ['Open in SQL Console', '在 SQL 控制台中打开', 'SQL コンソールで開く', 'Abrir en la consola SQL'],
     refresh: ['Refresh latest snapshot', '刷新最新快照', '最新のスナップショットを更新', 'Actualizar versión más reciente'],
     snapshotFailed: [

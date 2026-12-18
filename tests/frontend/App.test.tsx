@@ -131,11 +131,13 @@ test('older hosts can open native SQL and report a failed handoff without switch
 });
 
 test.each([{ connectionId: 'sample', availableBuiltinViews: [] }, {}])(
-    'standalone previews and old hosts retain embedded SQL when granted, %o',
+    'standalone previews and old hosts restore the dataset without an embedded console, %o',
     async (context) => {
-        const user = studio({ ...context, methods: ['querySnapshotSql'] });
-        await user.click(await screen.findByRole('button', { name: 'SQL' }));
-        expect(screen.getByRole('textbox', { name: 'SQL' })).toBeDefined();
+        restore.mockResolvedValueOnce({ table: 'products', tab: 'sql' });
+        studio({ ...context, methods: ['querySnapshotSql'] });
+        await screen.findByRole('button', { name: 'Gallery' });
+        expect(screen.queryByRole('button', { name: 'SQL' })).toBeNull();
+        expect(screen.queryByRole('textbox', { name: 'SQL' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Open in SQL Console' })).toBeNull();
         expect(openView).not.toHaveBeenCalled();
     },

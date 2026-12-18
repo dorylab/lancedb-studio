@@ -114,11 +114,6 @@ test('QuickJS reads 123 products, related rows and history through a restricted 
     storage.set('studio.replay.v1.' + replay.id, search);
     expect(await invoke('getReplay', replay)).toEqual(search);
     await expect(invoke('getReplay', { id: 'x'.repeat(36) })).rejects.toThrow();
-    const entry = { table, version: 2, name: 'Report', sql: 'SELECT id FROM products', sources: [{ table: 'categories', version: 1 }] };
-    expect(await invoke('writeSqlLibrary', { entry, remove: false })).toEqual([entry]);
-    expect(await invoke('readSqlLibrary', { table, version: 1 })).toEqual([]);
-    expect(await invoke('readSqlLibrary', { table, version: 2 })).toEqual([entry]);
-    expect(await invoke('writeSqlLibrary', { entry, remove: true })).toEqual([]);
     const hits = await invoke('searchRows', search);
     expect(hits.rows).toHaveLength(20);
     expect(hits.rows.every((hit) => hit.rowId !== rowId)).toBe(true);

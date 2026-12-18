@@ -6,7 +6,7 @@ import { LocalForm, CopyText, Dialog, FieldList } from '../Controls';
 import { scalar, type Dataset, type Item, type Props, type Query } from '../types';
 import { Status } from '../Status';
 import css from '../Studio.module.css';
-import { downloadFile } from '../sql/download';
+import { downloadFile } from './download';
 
 export function Library({
     app,
