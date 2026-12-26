@@ -3,7 +3,7 @@
     "schemaVersion": 2,
     "id": "dory.lancedb-studio",
     "name": "LanceDB Studio",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "publisher": "dorylab",
     "apiVersion": 1,
     "type": "datasource",
@@ -35,7 +35,32 @@
             "snapshotSqlPage",
             "exportRows",
             "objectStorage",
-            "readRerankFields"
+            "readRerankFields",
+            "workWrite_insert",
+            "workWrite_update",
+            "workWrite_delete"
+        ],
+        "work": [
+            {
+                "method": "listVersions",
+                "description": "List versions for {table}. The highest version is the latest."
+            },
+            {
+                "method": "queryRows",
+                "description": "Read {table, version, offset:0, limit:10, columns:[...], filter?:[{column, op:\"eq\", value:\"...\"}]} using the latest listVersions version. Results include rowId strings, distinct from application ids and offsets. Inspect the exact row before changes."
+            },
+            {
+                "method": "workWrite_insert",
+                "description": "Append one row to an existing local table. Pass {table, version, row} using the latest version from listVersions and every field from describeTable. Use strings, booleans, numbers, fixed-length float vectors or null for nullable fields. No automatic embeddings. Maximum 16 KiB."
+            },
+            {
+                "method": "workWrite_update",
+                "description": "Update exactly one existing local row with {table, version, rowId, patch}. Use the latest version and exact rowId string from queryRows. patch is a nonempty object of typed values for columns to change. No SQL. Maximum 16 KiB."
+            },
+            {
+                "method": "workWrite_delete",
+                "description": "Delete exactly one existing local row with {table, version, rowId}. Use the latest version and exact rowId string from queryRows. Never substitute an application id or offset."
+            }
         ]
     },
     "ui": {

@@ -2,7 +2,9 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-LanceDB Studio 1.1.1 is a read-only Dory app. Start with a mislabelled image, find similar training examples, compare indexed and exact retrieval, and save the records you want to review. No model credentials are needed for the sample.
+LanceDB Studio 1.2.0 provides a read-only Dory workspace. Start with a mislabelled image, find similar training examples, compare indexed and exact retrieval, and save the records you want to review. No model credentials are needed for the sample.
+
+On a compatible Dory host, authorized Work actions can append, update or delete one row at a time in an existing local table. In confirmation mode, review the arguments before approving. Use the latest table version and supply all fields for an insert. Before an update or deletion, use `queryRows` to read the row and take its exact internal `rowId` from the same version. After a change, read the latest version again. Each request is limited to 16 KiB. Tables with automatic embeddings and object storage remain read-only.
 
 [Table](assets/studio-table.png) · [Gallery](assets/studio-gallery.png) · [Search comparison](assets/studio-similar.png) · [Embeddings](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [Save a query](assets/studio-sql-save.png) · [Version history](assets/studio-history.png) · [Filters](assets/studio-filter.png) · [Dark mode](assets/studio-filter-dark.png) · [Explorer](assets/studio-explorer.png) · [Version differences](assets/studio-versions.png)
 
