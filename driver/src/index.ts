@@ -1,20 +1,36 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { connect, type Connection } from '@lancedb/lancedb';
-import type { AppDriver, DriverConnection, DriverInvocationContext, Features } from '@getdory/app-protocol';
-import { changeRow, verifyChange, workWrites, workVerifiers } from './writes';
+import type {
+    AppDriver,
+    DriverConnection,
+    QueryParams,
+    DriverQueryPage,
+    InsertParams,
+    UpdateParams,
+    DeleteParams,
+    Features,
+} from '@getdory/app-protocol';
+import { changeRow } from './writes';
 import { analyzeRows, closeAnalysis } from './analysis';
 import { snapshotSqlPage } from './sql';
 import { connectObjectStore, type StorageConfig } from './storage';
 import { describeSnapshot, inspectHistory } from './snapshots';
-import { queryRows, readRow, readRerankFields } from './rows';
+import { applyFilters } from './filters';
+import { checkedRowId, queryRows, readRow, readRerankFields } from './rows';
 import { searchRows } from './search';
 import { listVersions, searchSimilar } from './methods';
-import { scan, integer, byteLength, PAGE_BYTES, type Snapshot, type ScanRequest } from './preview';
+import { scan, preview, integer, byteLength, PAGE_BYTES, type Snapshot, type ScanRequest } from './preview';
 
 function capabilities(local: boolean): Features {
     return {
-        capabilities: ['catalog.list', 'schema.read', 'data.scan', 'sql.query'],
+        capabilities: [
+            'catalog.list',
+            'schema.read',
+            'data.scan',
+            'sql.query',
+            ...(local ? (['data.query', 'data.insert', 'data.update', 'data.delete', 'data.snapshots'] as const) : []),
+        ],
         methods: [
             'searchSimilar',
             'listVersions',
@@ -27,7 +43,6 @@ function capabilities(local: boolean): Features {
             'exportRows',
             'objectStorage',
             'readRerankFields',
-            ...(local ? [...workWrites, ...workVerifiers] : []),
         ],
     };
 }
@@ -125,6 +140,13 @@ function connection(db: Connection, names: string[], directory?: string) {
         }
     }
 
+    async function mutate(method: 'insert' | 'update' | 'delete', args: InsertParams | UpdateParams | DeleteParams, signal?: AbortSignal) {
+        check(signal);
+        if (!directory) throw Error('FORBIDDEN');
+        if (!names.includes(args.table)) throw Error('Unknown table');
+        return changeRow(db, directory, args.table, method, args, () => check(signal));
+    }
+
     return {
         capabilities: () => capabilities(!!directory),
         listTables(_: Record<string, never>, signal?: AbortSignal) {
@@ -143,33 +165,59 @@ function connection(db: Connection, names: string[], directory?: string) {
         scan(request: ScanRequest, signal?: AbortSignal) {
             return read(request.table, signal, (snapshot) => scan(snapshot, request, signal));
         },
-        async invoke(
-            { method, args }: { method: string; args: Record<string, unknown> },
-            signal?: AbortSignal,
-            context?: DriverInvocationContext,
-        ) {
+        async query(args: QueryParams, signal?: AbortSignal): Promise<DriverQueryPage> {
+            check(signal);
+            if (!directory) throw Error('FORBIDDEN');
+            const name = args.table;
+            if (!names.includes(name)) throw Error('Unknown table');
+            const version = args.version ?? (await inspectHistory(db, name, {}, signal)).latest;
+            return read(
+                name,
+                signal,
+                async (snapshot) => {
+                    if (snapshot.fields.some((field) => field.name.toLowerCase() === '_rowid')) throw Error('INVALID_FIELD');
+                    const query = snapshot.table.query();
+                    if (args.id !== undefined) query.where('_rowid = ' + checkedRowId(args.id).toString());
+                    else
+                        applyFilters(
+                            query,
+                            snapshot.fields,
+                            Object.entries(args.filter ?? {}).map(([column, value]) => ({
+                                column,
+                                op: value === null ? 'isNull' : 'eq',
+                                value: String(value),
+                            })),
+                        );
+                    const result = await query
+                        .withRowId()
+                        .limit(args.limit + 1)
+                        .toArray({ timeoutMs: 20000 });
+                    const rows = result.slice(0, args.limit).map((row) => ({
+                        id: String(row._rowid),
+                        values: Object.fromEntries(snapshot.fields.map((f) => [f.name, preview(row[f.name], true)])),
+                    }));
+                    if (byteLength(rows) > PAGE_BYTES) throw Error('MESSAGE_TOO_LARGE');
+                    return { rows, hasMore: result.length > args.limit, total: snapshot.total, version: snapshot.version };
+                },
+                version,
+            );
+        },
+        insert(args: InsertParams, signal?: AbortSignal) {
+            return mutate('insert', args, signal);
+        },
+        update(args: UpdateParams, signal?: AbortSignal) {
+            return mutate('update', args, signal);
+        },
+        delete(args: DeleteParams, signal?: AbortSignal) {
+            return mutate('delete', args, signal);
+        },
+        async invoke({ method, args }: { method: string; args: Record<string, unknown> }, signal?: AbortSignal) {
             if (typeof args.table !== 'string') throw new Error('Expected table');
             if (method === 'listVersions') return read(args.table, signal, listVersions);
             if (method === 'searchSimilar') return read(args.table, signal, (snapshot) => searchSimilar(snapshot, args, signal));
             const name = args.table;
             check(signal);
             if (!names.includes(name)) throw Error('Unknown table');
-            if (workVerifiers.includes(method)) {
-                if (!directory || context?.workWrite) throw Error('FORBIDDEN');
-                const version = integer(args.version, 1, Number.MAX_SAFE_INTEGER);
-                const history = await inspectHistory(db, name, {}, signal);
-                if (history.latest !== version + 1) return { verdict: 'inconclusive' };
-                return read(
-                    name,
-                    signal,
-                    (before) => read(name, signal, (after) => verifyChange(method, args, before, after, signal), history.latest),
-                    version,
-                );
-            }
-            if (workWrites.includes(method)) {
-                if (!directory || context?.workWrite !== true) throw Error('FORBIDDEN');
-                return changeRow(db, directory, name, method, args, () => check(signal));
-            }
             if (method === 'describeSnapshot') {
                 const history = await inspectHistory(db, name, args, signal);
                 return read(name, signal, (s) => describeSnapshot(s, history, signal), history.version);

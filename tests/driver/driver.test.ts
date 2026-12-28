@@ -81,22 +81,21 @@ test('large images and vectors are placeholders until requested', () => {
     expect(preview(2n ** 60n)).toBe('1152921504606846976');
 });
 
-test('Work appends a validated local row without changing a pinned Studio snapshot', async ({ onTestFinished }) => {
+test('Driver appends a validated local row without changing a pinned Studio snapshot', async ({ onTestFinished }) => {
     const root = await mkdtemp(join(tmpdir(), 'studio-append-'));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const directory = await createFixture(root, 'sample', 0);
     const studio = await open({ directory });
-    const method = 'workWrite_insert';
+    const method = 'insert';
     const table = 'products';
     const row = { id: 124, name: 'New product', thumbnail: null, vector: [1, 2, 3] };
-    const args = { table, version: 2, row };
-    const insert = (input: Record<string, unknown>, signal?: AbortSignal) =>
-        studio.invoke({ method, args: input }, signal, { workWrite: true });
+    const args = { table, version: 2, values: row };
+    const insert = (input: Record<string, unknown>, signal?: AbortSignal) => Reflect.apply(studio.insert, studio, [input, signal]);
     try {
-        expect(studio.capabilities().methods).toContain(method);
+        expect(studio.capabilities().capabilities).toContain('data.insert');
         expect((await studio.scan({ table, limit: 1 })).total).toBe(123);
-        await expect(studio.invoke({ method, args })).rejects.toThrow('FORBIDDEN');
-        await expect(studio.invoke({ method, args: { ...args, workWrite: true } })).rejects.toThrow('FORBIDDEN');
+        await expect(studio.invoke({ method, args })).rejects.toThrow('Unsupported method');
+        await expect(studio.invoke({ method, args: { ...args, workWrite: true } })).rejects.toThrow('Unsupported method');
         await expect(insert(args, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
         await expect(insert({ ...args, table: '../other' })).rejects.toThrow('Unknown table');
         await expect(insert({ ...args, mode: 'overwrite' })).rejects.toThrow('INVALID_REQUEST');
@@ -111,11 +110,18 @@ test('Work appends a validated local row without changing a pinned Studio snapsh
             { ...row, vector: [0, 1e79, 0] },
             { ...row, name: 'x'.repeat(16384) },
         ])
-            await expect(insert({ ...args, row: invalid })).rejects.toThrow('INVALID');
+            await expect(insert({ ...args, values: invalid })).rejects.toThrow('INVALID');
         expect(await insert(args)).toEqual({ affected: 1 });
-        expect(await studio.invoke({ method: 'workVerify_insert', args })).toEqual({ verdict: 'matched' });
-        expect(await studio.invoke({ method: 'workVerify_insert', args: { ...args, row: { ...row, vector: [3, 1, 2] } } })).toEqual({
-            verdict: 'mismatch',
+        expect(await studio.query({ table, filter: { id: 124 }, limit: 1 })).toMatchObject({
+            version: 3,
+            total: 124,
+            rows: [{ values: row }],
+            hasMore: false,
+        });
+        expect(await studio.query({ table, version: 2, filter: { id: 124 }, limit: 1 })).toMatchObject({
+            version: 2,
+            total: 123,
+            rows: [],
         });
         await expect(insert(args)).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
         expect((await studio.scan({ table, limit: 1 })).total).toBe(123);
@@ -130,7 +136,7 @@ test('Work appends a validated local row without changing a pinned Studio snapsh
     }
 });
 
-test('Work updates and deletes exactly the inspected row ID at the latest version', async ({ onTestFinished }) => {
+test('Driver updates and deletes exactly the inspected row ID at the latest version', async ({ onTestFinished }) => {
     const root = await mkdtemp(join(tmpdir(), 'studio-modify-'));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const directory = await createFixture(root, 'sample', 0);
@@ -150,46 +156,47 @@ test('Work updates and deletes exactly the inspected row ID at the latest versio
         };
         return page.rows;
     };
-    const change = (method: string, args: Record<string, unknown>, signal?: AbortSignal) =>
-        studio.invoke({ method, args }, signal, { workWrite: true });
-    const update = 'workWrite_update';
-    const remove = 'workWrite_delete';
+    const change = (method: 'update' | 'delete', args: Record<string, unknown>, signal?: AbortSignal) =>
+        Reflect.apply(studio[method], studio, [args, signal]);
+    const update = 'update';
+    const remove = 'delete';
     const versions = () => studio.invoke({ method: 'listVersions', args: { table } });
     try {
         expect((await studio.scan({ table, limit: 1 })).total).toBe(123);
         const [{ rowId }] = await query(2, 101);
         expect(rowId).not.toBe('101');
-        const target = { table, version: 2, rowId };
+        const target = { table, version: 2, id: rowId };
         const patch = { name: "Joe's product", vector: [3, 2, 1] };
-        for (const method of [update, remove]) {
-            await expect(studio.invoke({ method, args: { ...target, workWrite: true } })).rejects.toThrow('FORBIDDEN');
+        for (const method of [update, remove] as const) {
+            await expect(studio.invoke({ method, args: { ...target, workWrite: true } })).rejects.toThrow('Unsupported method');
             await expect(change(method, target, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
         }
         for (const rowId of ['0 OR TRUE', -1, 1, '00', '18446744073709551616']) {
-            await expect(change(remove, { ...target, rowId })).rejects.toThrow('Invalid row ID');
+            await expect(change(remove, { ...target, id: rowId })).rejects.toThrow('Invalid row ID');
         }
         for (const bad of [{}, { missing: 123 }, { vector: [2.5] }, { name: null }, { name: 'x'.repeat(16384) }, { id: 'id+1' }]) {
-            await expect(change(update, { ...target, patch: bad })).rejects.toThrow('INVALID');
+            await expect(change(update, { ...target, values: bad })).rejects.toThrow('INVALID');
         }
-        await expect(change(remove, { ...target, rowId: '2147483647' })).rejects.toThrow('RECORD_UNAVAILABLE');
+        await expect(change(remove, { ...target, id: '2147483647' })).rejects.toThrow('RECORD_UNAVAILABLE');
         await expect(change(remove, { ...target, where: 'TRUE' })).rejects.toThrow('INVALID_REQUEST');
-        await expect(change(update, { ...target, version: 1, patch })).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
-        const writes = await Promise.allSettled([change(update, { ...target, patch }), change(remove, target)]);
+        await expect(change(update, { ...target, version: 1, values: patch })).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
+        const writes = await Promise.allSettled([change(update, { ...target, values: patch }), change(remove, target)]);
         expect(writes[0]).toEqual({ status: 'fulfilled', value: { affected: 1 } });
-        expect(await studio.invoke({ method: 'workVerify_update', args: { ...target, patch } })).toEqual({ verdict: 'matched' });
+        expect(await studio.query({ table, filter: { id: 101 }, limit: 1 })).toMatchObject({ version: 3, rows: [{ values: patch }] });
+        expect(await studio.query({ ...target, limit: 1 })).toMatchObject({
+            version: 2,
+            rows: [{ id: rowId, values: { name: 'Product 101' } }],
+        });
         expect(writes[1].status).toBe('rejected');
         expect((await query(2, 101))[0].row.name).toBe('Product 101');
         expect(await versions()).toContainEqual(expect.objectContaining({ version: 3 }));
         const [changed] = await query(3, 101);
         expect(changed.row.name).toBe(patch.name);
         await expect(change(remove, target)).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
-        expect(await change(remove, { table, version: 3, rowId: changed.rowId })).toEqual({ affected: 1 });
-        await expect(change(remove, { table, version: 3, rowId: changed.rowId })).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
+        expect(await change(remove, { table, version: 3, id: changed.rowId })).toEqual({ affected: 1 });
+        await expect(change(remove, { table, version: 3, id: changed.rowId })).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
         expect(await versions()).toContainEqual(expect.objectContaining({ version: 4 }));
-        expect(await studio.invoke({ method: 'workVerify_delete', args: { table, version: 3, rowId: changed.rowId } })).toEqual({
-            verdict: 'matched',
-        });
-        expect(await studio.invoke({ method: 'workVerify_update', args: { ...target, patch } })).toEqual({ verdict: 'inconclusive' });
+        expect(await studio.query({ table, filter: { id: 101 }, limit: 1 })).toMatchObject({ version: 4, rows: [] });
         expect(await query(4, 101)).toEqual([]);
         expect((await query(4, 102))[0].row.name).toBe('Product 102');
         expect((await studio.scan({ table, limit: 1 })).total).toBe(123);

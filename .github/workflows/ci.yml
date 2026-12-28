@@ -1,5 +1,13 @@
 name: Verify and package
-on: [push, pull_request, workflow_dispatch]
+on:
+    push:
+    pull_request:
+    workflow_dispatch:
+        inputs:
+            publish:
+                description: Publish this version to GitHub Releases and App Center
+                type: boolean
+                default: false
 permissions:
     contents: read
 jobs:
@@ -34,3 +42,40 @@ jobs:
                   name: dory-app-${{ matrix.runner }}
                   path: dist/
                   if-no-files-found: error
+    release:
+        needs: build
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+        runs-on: ubuntu-24.04
+        permissions:
+            contents: write
+            id-token: write
+            attestations: write
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+              with:
+                  persist-credentials: false
+            - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+              with:
+                  pattern: dory-app-*
+                  path: packages
+            - name: Stage only official builds
+              run: |
+                  set -euo pipefail
+                  mkdir release
+                  version=$(jq -er .version dory.manifest.json)
+                  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+                  echo "VERSION=$version" >> "$GITHUB_ENV"
+                  for platform in darwin-arm64 linux-x64 linux-arm64; do
+                      cp packages/*/"dory.$STUDIO_NAME-$version-$platform.doryapp" release/
+                  done
+                  cp assets/studio-*.png assets/playground.png release/
+                  (cd release && sha256sum *.doryapp *.png > SHA256SUMS)
+              env:
+                  STUDIO_NAME: ${{ github.event.repository.name }}
+            - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+              with:
+                  subject-path: 'release/*.doryapp'
+            - name: Publish versioned archives
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes release/*

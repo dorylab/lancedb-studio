@@ -4,7 +4,7 @@
 
 LanceDB Studio 1.2.0 在 Dory 中提供只读浏览和检索界面。你可以从一张标错的图片出发，查找相似训练样本，对比索引检索和精确扫描，再把需要复核的记录保存下来。运行示例无需模型密钥。
 
-在支持插件写入的 Dory 中，Work 获得授权后可向已有本地表新增、修改或删除一行。「写入前确认」模式下，请先核对操作参数。写入需使用表的最新版本，新增时需提供全部字段。修改和删除前，先用 `queryRows` 读取目标行，使用该版本返回的内部 `rowId`。每次变更后都要重新读取最新版本。单次请求上限为 16 KiB。自动生成向量的表和对象存储仍为只读。
+在支持插件写入的 Dory 中，Work 获得授权后可向已有本地表新增、修改或删除一行。「写入前确认」模式下，请先核对操作参数。写入需使用表的最新版本，新增时需提供全部字段。修改和删除前，先用 `query` 读取目标行，使用该版本返回的内部 `id`。每次变更后都要重新读取最新版本。单次请求上限为 16 KiB。自动生成向量的表和对象存储仍为只读。
 
 [表格](assets/studio-table.png) · [图库](assets/studio-gallery.png) · [检索对比](assets/studio-similar.png) · [向量空间](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [保存查询](assets/studio-sql-save.png) · [历史版本](assets/studio-history.png) · [筛选](assets/studio-filter.png) · [深色模式](assets/studio-filter-dark.png) · [资源浏览](assets/studio-explorer.png) · [版本差异](assets/studio-versions.png)
 
