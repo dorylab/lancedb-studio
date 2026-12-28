@@ -4,7 +4,7 @@ Read the guide in the user's language [English](README.md), [简体中文](READM
 
 ## Project
 
-- This is a read-only Data Source App using Dory App API v1, schema 2 and the public `@getdory` 1.0.0 SDK packages. Preserve `dory.lancedb-studio`, `lancedb`, Datasets, Versions and the host Explorer. Composed navigation belongs to the Dory sidebar. In full mode Studio renders its own page controls.
+- This Data Source App uses Dory App API v1, schema 2 and the public `@getdory` 1.1.0 SDK packages. Use `defineDriver` with the manifest capabilities. Keep Studio and object storage read-only. Test approved record changes on temporary local fixtures only. Preserve `dory.lancedb-studio`, `lancedb`, Datasets, Versions and the host Explorer. Composed navigation belongs to the Dory sidebar. In full mode Studio renders its own page controls.
 - React uses the stable DoryProvider in `frontend/src/main.tsx`, typed `useDory<BackendMethods>()`, TanStack Query and CSS Modules. Import generated types from `@dory/generated`. Keep themes, accessibility labels, all four dictionaries, localized menu titles and per-view state aligned.
 - Change Zod procedures in `shared/contract.ts`, then run `npm run generate`. Backend handlers in `backend/src/handlers` run in QuickJS with ES-only types and bound capabilities. Request only the necessary page, table and method grants. No arbitrary network requests or Node imports.
 - TypeScript under `driver/src` alone uses the native SDK. Maintain `catalog.list`, `schema.read`, `data.scan`, `searchSimilar` and `listVersions`. Validate existing local directories before connecting. Pin a table snapshot, check cancellation, page projections at 50 rows by default and bound previews. Never write to a user's database.

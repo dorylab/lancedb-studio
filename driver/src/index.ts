@@ -9,8 +9,9 @@ import type {
     InsertParams,
     UpdateParams,
     DeleteParams,
-    Features,
 } from '@getdory/app-protocol';
+import { defineDriver, driverFeatures } from '@getdory/app-protocol/driver';
+import manifest from '../../dory.manifest.json';
 import { changeRow } from './writes';
 import { analyzeRows, closeAnalysis } from './analysis';
 import { snapshotSqlPage } from './sql';
@@ -22,34 +23,7 @@ import { searchRows } from './search';
 import { listVersions, searchSimilar } from './methods';
 import { scan, preview, integer, byteLength, PAGE_BYTES, type Snapshot, type ScanRequest } from './preview';
 
-function capabilities(local: boolean): Features {
-    return {
-        capabilities: [
-            'catalog.list',
-            'schema.read',
-            'data.scan',
-            'sql.query',
-            ...(local ? (['data.query', 'data.insert', 'data.update', 'data.delete', 'data.snapshots'] as const) : []),
-        ],
-        methods: [
-            'searchSimilar',
-            'listVersions',
-            'describeSnapshot',
-            'queryRows',
-            'readRow',
-            'searchRows',
-            'analyzeRows',
-            'snapshotSqlPage',
-            'exportRows',
-            'objectStorage',
-            'readRerankFields',
-        ],
-    };
-}
-
-export function hello() {
-    return { protocolVersion: 1 as const, ...capabilities(true) };
-}
+const features = driverFeatures(manifest.driver);
 
 async function existingTables(directory: string, signal?: AbortSignal) {
     // LanceDB can initialize paths on connect. Never hand it a missing or unrelated directory.
@@ -148,7 +122,8 @@ function connection(db: Connection, names: string[], directory?: string) {
     }
 
     return {
-        capabilities: () => capabilities(!!directory),
+        capabilities: () =>
+            directory ? features : { ...features, capabilities: ['catalog.list', 'schema.read', 'data.scan', 'sql.query'] },
         listTables(_: Record<string, never>, signal?: AbortSignal) {
             check(signal);
             return [...names];
@@ -253,7 +228,7 @@ function connection(db: Connection, names: string[], directory?: string) {
 }
 
 type Config = { directory: string; storage?: StorageConfig };
-export async function open({ directory, storage }: Config, signal?: AbortSignal) {
+async function openSession({ directory, storage }: Config, signal?: AbortSignal) {
     signal?.throwIfAborted();
     if (storage !== undefined) {
         const { db, names } = await connectObjectStore(storage, signal);
@@ -275,14 +250,15 @@ export async function open({ directory, storage }: Config, signal?: AbortSignal)
     }
 }
 
-export async function test(config: Config, signal?: AbortSignal) {
+async function probe(config: Config, signal?: AbortSignal) {
     const session = await open(config, signal);
     try {
-        const [table] = session.listTables({}, signal);
+        const [table] = await session.listTables({}, signal);
         await session.describeTable({ table }, signal);
     } finally {
         await session.close();
     }
 }
 
+export const { hello, test, open } = defineDriver<Config>({ features, open: openSession, test: probe });
 export default { hello, test, open } satisfies AppDriver;

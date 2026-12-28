@@ -75,6 +75,8 @@ DORY_APP_CLI=/path/to/upgraded/app-kit/src/cli.mjs npm run demo:preview -- --loc
 
 ## 开发与验证
 
+`driver/src` 中的 `defineDriver` 从 `dory.manifest.json` 读取能力声明，统一管理连接生命周期和请求校验。驱动负责数据库操作，Work 审批与回读验证由宿主处理。
+
 使用常规预览运行较小的回归样例。`fixtures/data` 包含 123 个商品、两张缺失或损坏的图片和两个版本。选择 **products → 图库 → Product 001 → 查找相似记录**，会返回 ID 2–11。停止预览后继续执行文档和诊断命令。
 
 ```sh

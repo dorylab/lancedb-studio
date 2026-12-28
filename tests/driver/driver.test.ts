@@ -35,7 +35,7 @@ test('independent snapshots enforce projection, offset, row and cancellation lim
     const [one, two] = await Promise.all([open(a), open(b)]);
     try {
         const table = 'products';
-        expect(one.listTables({})).toEqual(['categories', 'products']);
+        expect(await one.listTables({})).toEqual(['categories', 'products']);
         const versions = () => one.invoke({ method: 'listVersions', args: { table } });
         const first = await versions();
         await probe(a);
@@ -53,18 +53,18 @@ test('independent snapshots enforce projection, offset, row and cancellation lim
         expect(await related({ offset: 0 })).toEqual(await related({ recordId: 1 }));
         await expect(related({ table: 'categories', offset: 0 })).rejects.toThrow('vector column');
         await expect(related({ recordId: 800 })).rejects.toThrow('usable vector');
-        await expect(related({ offset: -1 })).rejects.toThrow('range');
-        await expect(one.invoke({ method: 'restore', args: { table } })).rejects.toThrow('Unsupported');
+        await expect(related({ offset: -1 })).rejects.toThrow('Invalid query range');
+        await expect(one.invoke({ method: 'restore', args: { table } })).rejects.toThrow('FORBIDDEN');
         await expect(one.scan({ table: '../outside' })).rejects.toThrow('Unknown table');
-        await expect(one.scan({ table, limit: 201 })).rejects.toThrow('range');
-        await expect(one.scan({ table, columns: ['id', 'id'] })).rejects.toThrow('projection');
+        await expect(one.scan({ table, limit: 201 })).rejects.toThrow('INVALID_REQUEST');
+        await expect(one.scan({ table, columns: ['id', 'id'] })).rejects.toThrow('INVALID_REQUEST');
         await expect(one.scan({ table, columns: ['missing'] })).rejects.toThrow('projection');
         await expect(one.scan({ table }, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
         await expect(open(a, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
         expect(await versions()).toEqual(first);
         expect(await readdir(root, { recursive: true })).toEqual(before);
         await one.close();
-        await expect(one.scan({ table })).rejects.toThrow('closed');
+        await expect(one.scan({ table })).rejects.toThrow('SESSION_CLOSED');
         expect((await two.scan({ table, columns: ['id'], limit: 1 })).rows).toEqual([{ id: 1001 }]);
     } finally {
         await Promise.all([one.close(), two.close()]);
@@ -94,8 +94,8 @@ test('Driver appends a validated local row without changing a pinned Studio snap
     try {
         expect(studio.capabilities().capabilities).toContain('data.insert');
         expect((await studio.scan({ table, limit: 1 })).total).toBe(123);
-        await expect(studio.invoke({ method, args })).rejects.toThrow('Unsupported method');
-        await expect(studio.invoke({ method, args: { ...args, workWrite: true } })).rejects.toThrow('Unsupported method');
+        await expect(studio.invoke({ method, args })).rejects.toThrow('FORBIDDEN');
+        await expect(studio.invoke({ method, args: { ...args, workWrite: true } })).rejects.toThrow('FORBIDDEN');
         await expect(insert(args, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
         await expect(insert({ ...args, table: '../other' })).rejects.toThrow('Unknown table');
         await expect(insert({ ...args, mode: 'overwrite' })).rejects.toThrow('INVALID_REQUEST');
@@ -168,7 +168,7 @@ test('Driver updates and deletes exactly the inspected row ID at the latest vers
         const target = { table, version: 2, id: rowId };
         const patch = { name: "Joe's product", vector: [3, 2, 1] };
         for (const method of [update, remove] as const) {
-            await expect(studio.invoke({ method, args: { ...target, workWrite: true } })).rejects.toThrow('Unsupported method');
+            await expect(studio.invoke({ method, args: { ...target, workWrite: true } })).rejects.toThrow('FORBIDDEN');
             await expect(change(method, target, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
         }
         for (const rowId of ['0 OR TRUE', -1, 1, '00', '18446744073709551616']) {

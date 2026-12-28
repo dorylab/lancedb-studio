@@ -63,6 +63,8 @@ DORY_APP_CLI=/path/to/upgraded/app-kit/src/cli.mjs npm run demo:preview -- --loc
 
 ## Desarrollo y pruebas
 
+En `driver/src`, `defineDriver` lee las capacidades de `dory.manifest.json`, gestiona las conexiones y valida las solicitudes. El controlador ejecuta las operaciones de base de datos. Dory gestiona la aprobación y la verificación mediante una nueva lectura en Work.
+
 La vista previa normal genera `fixtures/data` con 123 productos, dos imágenes ausentes o dañadas y dos versiones. **products → Galería → Product 001 → Buscar registros similares** devuelve los ID del 2 al 11. Detén la vista previa antes de ejecutar los comandos de documentación y diagnóstico.
 
 ```sh

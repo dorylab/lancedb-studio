@@ -63,6 +63,8 @@ DORY_APP_CLI=/path/to/upgraded/app-kit/src/cli.mjs npm run demo:preview -- --loc
 
 ## 開発と検証
 
+`driver/src` の `defineDriver` は `dory.manifest.json` から機能の宣言を読み込み、接続の管理とリクエストの検証を行います。ドライバーにはデータベース操作を実装し、Work での承認と再読み込みによる検証はホストに任せます。
+
 通常のプレビューでは `fixtures/data` に 123 件の商品、欠損・破損画像 2 件、2 バージョンを生成します。**products → ギャラリー → Product 001 → 類似レコードを検索** で ID 2〜11 が返ります。プレビューを止めてから、ドキュメントと診断のコマンドを実行します。
 
 ```sh

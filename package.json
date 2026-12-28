@@ -2,7 +2,7 @@
     "name": "lancedb-studio",
     "private": true,
     "type": "module",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "engines": {
         "node": ">=24"
     },
@@ -35,10 +35,10 @@
         "retrieval:server": "node fixtures/retrieval-server.mjs"
     },
     "dependencies": {
-        "@getdory/app-backend": "file:vendor/getdory-app-backend-1.0.0.tgz",
-        "@getdory/app-protocol": "file:vendor/getdory-app-protocol-1.0.0.tgz",
-        "@getdory/app-sdk": "file:vendor/getdory-app-sdk-1.0.0.tgz",
-        "@getdory/app-ui": "file:vendor/getdory-app-ui-1.0.0.tgz",
+        "@getdory/app-backend": "file:vendor/getdory-app-backend-1.1.0.tgz",
+        "@getdory/app-protocol": "file:vendor/getdory-app-protocol-1.1.0.tgz",
+        "@getdory/app-sdk": "file:vendor/getdory-app-sdk-1.1.0.tgz",
+        "@getdory/app-ui": "file:vendor/getdory-app-ui-1.1.0.tgz",
         "@tanstack/react-query": "^5.108.4",
         "lucide-react": "1.91.0",
         "react": "19.3.1",
@@ -46,7 +46,7 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@getdory/app-kit": "file:vendor/getdory-app-kit-1.0.0.tgz",
+        "@getdory/app-kit": "file:vendor/getdory-app-kit-1.1.0.tgz",
         "@playwright/test": "1.59.1",
         "@testing-library/dom": "^10.4.1",
         "@testing-library/react": "^16.3.0",

@@ -7,9 +7,11 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import { open } from '../../driver/src';
-import { connectObjectStore } from '../../driver/src/storage';
+import * as storageDriver from '../../driver/src/storage';
+
+const { connectObjectStore } = storageDriver;
 
 test('remote bindings require a scoped bucket, endpoint and credentials', async () => {
     const config = {
@@ -30,6 +32,33 @@ test('remote bindings require a scoped bucket, endpoint and credentials', async 
             secretAccessKey: randomUUID(),
         }),
     ).rejects.toThrow('Invalid endpoint');
+});
+
+test('object storage downgrades capabilities before dispatching record mutations', async () => {
+    const lance = createRequire(new URL('../../driver/package.json', import.meta.url))('@lancedb/lancedb');
+    const db = await lance.connect('memory://');
+    const mock = vi.spyOn(storageDriver, 'connectObjectStore').mockResolvedValueOnce({ db, names: ['images'] });
+    try {
+        const storage = {
+            bucket: 'fixture',
+            region: 'us-east-1',
+            prefix: 'readonly',
+            accessKeyId: '',
+            secretAccessKey: '',
+            pathStyle: true,
+        };
+        const connection = await open({ directory: '', storage });
+        try {
+            expect(connection.capabilities().capabilities).toEqual(['catalog.list', 'schema.read', 'data.scan', 'sql.query']);
+            expect(await connection.listTables({})).toEqual(['images']);
+            await expect(connection.insert({ table: 'images', id: '42', values: { id: 42 } })).rejects.toThrow('FORBIDDEN');
+        } finally {
+            await connection.close();
+        }
+    } finally {
+        mock.mockRestore();
+        if (db.isOpen()) db.close();
+    }
 });
 
 test.skipIf(!process.env.STUDIO_MINIO_BINARY)(
@@ -92,7 +121,7 @@ test.skipIf(!process.env.STUDIO_MINIO_BINARY)(
         writer.close();
         const connection = await open({ directory: '', storage });
         try {
-            expect(connection.listTables({})).toEqual(['images']);
+            expect(await connection.listTables({})).toEqual(['images']);
             const info = (await connection.invoke({ method: 'describeSnapshot', args: { table: 'images' } })) as { version: number };
             const hits = (await connection.invoke({
                 method: 'searchRows',

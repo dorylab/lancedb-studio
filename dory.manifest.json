@@ -3,7 +3,7 @@
     "schemaVersion": 2,
     "id": "dory.lancedb-studio",
     "name": "LanceDB Studio",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "publisher": "dorylab",
     "apiVersion": 1,
     "type": "datasource",

@@ -63,6 +63,8 @@ DORY_APP_CLI=/path/to/upgraded/app-kit/src/cli.mjs npm run demo:preview -- --loc
 
 ## Develop and test
 
+In `driver/src`, `defineDriver` reads capabilities from `dory.manifest.json` and manages the connection lifecycle and request validation. Implement database operations in the driver. Dory handles Work approvals and verification.
+
 For the smaller regression sample, run the standard preview and stop it before continuing. `fixtures/data` contains 123 products, two unavailable images and two versions. **products → Gallery → Product 001 → Find similar** returns IDs 2–11.
 
 ```sh

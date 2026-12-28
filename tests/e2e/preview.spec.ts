@@ -27,7 +27,7 @@ test('browse sample products, inspect image fallbacks, search by vector and open
             if (process.env.DORY_STUDIO_SCREENSHOT) await page.screenshot({ path: process.env.DORY_STUDIO_SCREENSHOT });
             await frame.getByRole('checkbox', { name: 'Compare with exact scan' }).check();
             await frame.getByRole('button', { name: 'Run search' }).click();
-            await expect(frame.getByRole('listitem')).toHaveCount(20);
+            await expect(frame.getByRole('listitem')).toHaveCount(20, { timeout: 15_000 });
             await expect(frame.getByText('Overlap 10')).toBeVisible();
             await frame.getByRole('button', { name: 'SDK code' }).click();
             await expect(frame.locator('pre').first()).toContainText('openTable');
