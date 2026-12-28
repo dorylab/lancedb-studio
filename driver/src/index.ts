@@ -2,7 +2,7 @@ import { lstat, readdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { connect, type Connection } from '@lancedb/lancedb';
 import type { AppDriver, DriverConnection, DriverInvocationContext, Features } from '@getdory/app-protocol';
-import { changeRow, workWrites } from './writes';
+import { changeRow, verifyChange, workWrites, workVerifiers } from './writes';
 import { analyzeRows, closeAnalysis } from './analysis';
 import { snapshotSqlPage } from './sql';
 import { connectObjectStore, type StorageConfig } from './storage';
@@ -27,7 +27,7 @@ function capabilities(local: boolean): Features {
             'exportRows',
             'objectStorage',
             'readRerankFields',
-            ...(local ? workWrites : []),
+            ...(local ? [...workWrites, ...workVerifiers] : []),
         ],
     };
 }
@@ -154,6 +154,18 @@ function connection(db: Connection, names: string[], directory?: string) {
             const name = args.table;
             check(signal);
             if (!names.includes(name)) throw Error('Unknown table');
+            if (workVerifiers.includes(method)) {
+                if (!directory || context?.workWrite) throw Error('FORBIDDEN');
+                const version = integer(args.version, 1, Number.MAX_SAFE_INTEGER);
+                const history = await inspectHistory(db, name, {}, signal);
+                if (history.latest !== version + 1) return { verdict: 'inconclusive' };
+                return read(
+                    name,
+                    signal,
+                    (before) => read(name, signal, (after) => verifyChange(method, args, before, after, signal), history.latest),
+                    version,
+                );
+            }
             if (workWrites.includes(method)) {
                 if (!directory || context?.workWrite !== true) throw Error('FORBIDDEN');
                 return changeRow(db, directory, name, method, args, () => check(signal));

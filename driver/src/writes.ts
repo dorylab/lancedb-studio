@@ -1,7 +1,8 @@
 import type { Connection } from '@lancedb/lancedb';
 import { DataType, Precision, type Field } from 'apache-arrow';
-import { byteLength, integer } from './preview';
-import { checkedRowId } from './rows';
+import { byteLength, integer, type Snapshot } from './preview';
+import { describeField } from './snapshots';
+import { checkedRowId, queryRows, readRow } from './rows';
 
 export const workWrites = ['workWrite_insert', 'workWrite_update', 'workWrite_delete'];
 type Value = number | string | boolean | null | number[];
@@ -100,4 +101,51 @@ export async function changeRow(
     } finally {
         busy.delete(key);
     }
+}
+
+export const workVerifiers = workWrites.map((method) => method.replace('workWrite_', 'workVerify_'));
+
+function same(actual: unknown, expected: unknown, type: string): boolean {
+    if (Array.isArray(expected))
+        return Array.isArray(actual) && actual.length === expected.length && expected.every((v, i) => same(actual[i], v, type));
+    if (typeof expected === 'number' && type.includes('Float32')) return actual === Math.fround(expected);
+    if (typeof expected === 'number' && type.endsWith('Int64')) return actual === String(expected) || actual === expected;
+    return actual === expected;
+}
+
+// Row IDs can move on update. Compare bounded candidate sets across the two pinned versions.
+export async function verifyChange(method: string, args: Record<string, unknown>, before: Snapshot, after: Snapshot, signal?: AbortSignal) {
+    const insert = method === 'workVerify_insert';
+    const remove = method === 'workVerify_delete';
+    const unknown = { verdict: 'inconclusive' };
+    const mismatch = { verdict: 'mismatch' };
+    const matched = { verdict: 'matched' };
+    if (after.version !== before.version + 1 || byteLength(args) > 16384) return unknown;
+    if (after.total !== before.total + (insert ? 1 : remove ? -1 : 0)) return mismatch;
+    const scalars = before.fields.filter((field) => describeField(field).kind === 'scalar').map((f) => f.name);
+    const types = new Map(before.fields.map((f) => [f.name, String(f.type)]));
+    const original = insert || !scalars.length ? {} : await readRow(before, { rowId: args.rowId, columns: scalars }, signal);
+    const patch = remove ? {} : values(insert ? args.row : args.patch, before.fields, !insert);
+    const expected: Record<string, unknown> = { ...original, ...patch };
+    const filter = scalars
+        .filter((k) => Object.hasOwn(expected, k) && (typeof expected[k] !== 'number' || types.get(k)?.includes('Int')))
+        .slice(0, 16)
+        .map((column) => (expected[column] === null ? { column, op: 'isNull' } : { column, op: 'eq', value: String(expected[column]) }));
+    const candidates = (snapshot: Snapshot) =>
+        queryRows(snapshot, { filter, offset: 0, limit: 20, columns: [scalars[0] ?? before.fields[0].name] }, signal);
+    const previous = await candidates(before);
+    const current = await candidates(after);
+    if (previous.hasMore || current.hasMore) return unknown;
+    const ids = new Set(previous.rows.map((row) => row.rowId));
+    if (remove) {
+        if (typeof args.rowId !== 'string' || !ids.delete(args.rowId)) return unknown;
+        return current.rows.length === ids.size && current.rows.every((row) => ids.has(row.rowId)) ? matched : mismatch;
+    }
+    const changed = current.rows.filter((row) => !ids.has(row.rowId) || (!insert && row.rowId === args.rowId));
+    if (!current.rows.length) return mismatch;
+    if (changed.length !== 1) return unknown;
+    const row = await readRow(after, { rowId: changed[0].rowId, columns: Object.keys(expected) }, signal);
+    return Object.entries(expected).every(([key, value]) => Object.hasOwn(row, key) && same(row[key], value, types.get(key) ?? ''))
+        ? matched
+        : mismatch;
 }

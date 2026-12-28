@@ -113,6 +113,10 @@ test('Work appends a validated local row without changing a pinned Studio snapsh
         ])
             await expect(insert({ ...args, row: invalid })).rejects.toThrow('INVALID');
         expect(await insert(args)).toEqual({ affected: 1 });
+        expect(await studio.invoke({ method: 'workVerify_insert', args })).toEqual({ verdict: 'matched' });
+        expect(await studio.invoke({ method: 'workVerify_insert', args: { ...args, row: { ...row, vector: [3, 1, 2] } } })).toEqual({
+            verdict: 'mismatch',
+        });
         await expect(insert(args)).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
         expect((await studio.scan({ table, limit: 1 })).total).toBe(123);
     } finally {
@@ -172,6 +176,7 @@ test('Work updates and deletes exactly the inspected row ID at the latest versio
         await expect(change(update, { ...target, version: 1, patch })).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
         const writes = await Promise.allSettled([change(update, { ...target, patch }), change(remove, target)]);
         expect(writes[0]).toEqual({ status: 'fulfilled', value: { affected: 1 } });
+        expect(await studio.invoke({ method: 'workVerify_update', args: { ...target, patch } })).toEqual({ verdict: 'matched' });
         expect(writes[1].status).toBe('rejected');
         expect((await query(2, 101))[0].row.name).toBe('Product 101');
         expect(await versions()).toContainEqual(expect.objectContaining({ version: 3 }));
@@ -181,6 +186,10 @@ test('Work updates and deletes exactly the inspected row ID at the latest versio
         expect(await change(remove, { table, version: 3, rowId: changed.rowId })).toEqual({ affected: 1 });
         await expect(change(remove, { table, version: 3, rowId: changed.rowId })).rejects.toThrow('SNAPSHOT_UNAVAILABLE');
         expect(await versions()).toContainEqual(expect.objectContaining({ version: 4 }));
+        expect(await studio.invoke({ method: 'workVerify_delete', args: { table, version: 3, rowId: changed.rowId } })).toEqual({
+            verdict: 'matched',
+        });
+        expect(await studio.invoke({ method: 'workVerify_update', args: { ...target, patch } })).toEqual({ verdict: 'inconclusive' });
         expect(await query(4, 101)).toEqual([]);
         expect((await query(4, 102))[0].row.name).toBe('Product 102');
         expect((await studio.scan({ table, limit: 1 })).total).toBe(123);
