@@ -280,3 +280,35 @@ test('bounded rerank projection follows snapshot IDs and never exports preview, 
     expect(search.rows).toHaveLength(3);
     expect(search.sdkCode).not.toContain('0.1234567');
 });
+
+test('Work ranking exposes scalar values with rank, score or distance and no replay or embedding', async (ctx) => {
+    const { session, indexed } = await sample(ctx);
+    const { tableResultSchema } = await import('@getdory/app-protocol');
+    const read = async (args: Record<string, unknown>) =>
+        tableResultSchema.parse(await session.invoke({ method: 'workSearch', args: { table, columns, topK: 10, ...args } }));
+    const vector = { mode: 'vector', version: indexed, rowId: '6', metric: 'cosine', vectorColumn: 'vector' };
+    const terms = { mode: 'fts', text: 'camera', textColumn: 'title' };
+    const ann = await read(vector);
+    expect(ann).toMatchObject({ scope: 'topK', topK: 10, version: indexed, replayable: false, approximate: true });
+    expect(ann.rows).toHaveLength(10);
+    expect(ann.rows.every((row, i) => row.rank === i + 1 && row.rowId !== '6' && typeof row.distance === 'number')).toBe(true);
+    expect(ann.columns.map((c) => c.name)).toEqual([...columns, 'rowId', 'rank', 'distance', 'searchMode', 'metric']);
+    const exact = await read({ ...vector, exact: true });
+    expect(exact.approximate).toBe(false);
+    const fts = await read(terms);
+    expect(fts.rows).toHaveLength(10);
+    expect(fts.rows.every((row) => row.title === 'Camera bag' && typeof row.score === 'number')).toBe(true);
+    expect(fts.approximate).toBe(false);
+    const hybrid = await read({ ...vector, ...terms, mode: 'hybrid' });
+    expect(hybrid.rows).toHaveLength(10);
+    expect(hybrid.rows[0]).toMatchObject({ searchMode: 'hybrid', rank: 1, score: expect.any(Number) });
+    const raw = await read({ mode: 'vector', metric: 'l2', vectorColumn: 'other', vector: [1, 2], topK: 1000 });
+    expect(raw.topK).toBe(1000);
+    expect(raw.rows).toHaveLength(200);
+    expect(JSON.stringify(raw)).not.toMatch(/\[1,2\]|sdkCode|plan|vectorColumn/);
+    await expect(read({ ...vector, version: undefined })).rejects.toThrow();
+    await expect(read({ ...vector, vector: [1, 2, 3] })).rejects.toThrow();
+    await expect(read({ ...terms, topK: 0 })).rejects.toThrow();
+    await expect(read({ ...terms, columns: ['vector'] })).rejects.toThrow();
+    await expect(read({ ...terms, version: 1 })).rejects.toThrow('Missing text index');
+});

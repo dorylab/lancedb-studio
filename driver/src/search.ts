@@ -175,7 +175,7 @@ function reproduction(input: SearchInput, branches: Branch[]) {
     return lines.join('\n');
 }
 
-export async function searchRows(snapshot: Snapshot, args: Record<string, unknown>, signal?: AbortSignal): Promise<SearchResult> {
+export async function searchHits(snapshot: Snapshot, args: Record<string, unknown>, signal?: AbortSignal) {
     const input = args as SearchInput;
     const limit = integer(input.limit, 1, 200);
     checkedFields(snapshot, input.columns);
@@ -221,6 +221,12 @@ export async function searchRows(snapshot: Snapshot, args: Record<string, unknow
             return planSummary(raw, key);
         }),
     );
+    const path: SearchResult['path'] = plans.every((p) => p.path === plans[0].path) ? plans[0].path : 'mixed';
+    return { input, limit, hits, path, plans, branches, elapsedMs };
+}
+
+export async function searchRows(snapshot: Snapshot, args: Record<string, unknown>, signal?: AbortSignal): Promise<SearchResult> {
+    const { input, limit, hits, path, plans, branches, elapsedMs } = await searchHits(snapshot, args, signal);
     const rowIds = hits.map((hit) => hit.rowId);
     // A Top K result is indivisible. Keep identities and scores for every hit,
     // leaving oversized fields to be loaded by readRow on demand.
@@ -246,7 +252,7 @@ export async function searchRows(snapshot: Snapshot, args: Record<string, unknow
         rows: records,
         elapsedMs,
         plan: plans.map(({ plan }) => plan).join('\n\n'),
-        path: plans.every((p) => p.path === plans[0].path) ? plans[0].path : 'mixed',
+        path,
         sdkCode: reproduction(input, branches),
     };
     if (byteLength(result) > PAGE_BYTES) throw Error('MESSAGE_TOO_LARGE');

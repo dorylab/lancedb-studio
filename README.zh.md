@@ -2,11 +2,19 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-LanceDB Studio 1.2.0 在 Dory 中提供只读浏览和检索界面。你可以从一张标错的图片出发，查找相似训练样本，对比索引检索和精确扫描，再把需要复核的记录保存下来。运行示例无需模型密钥。
+LanceDB Studio 1.5.0 在 Dory 中提供只读浏览和检索界面。你可以从一张标错的图片出发，查找相似训练样本，对比索引检索和精确扫描，再把需要复核的记录保存下来。运行示例无需模型密钥。
 
 在支持插件写入的 Dory 中，Work 获得授权后可向已有本地表新增、修改或删除一行。「写入前确认」模式下，请先核对操作参数。写入需使用表的最新版本，新增时需提供全部字段。修改和删除前，先用 `query` 读取目标行，使用该版本返回的内部 `id`。每次变更后都要重新读取最新版本。单次请求上限为 16 KiB。自动生成向量的表和对象存储仍为只读。
 
 [表格](assets/studio-table.png) · [图库](assets/studio-gallery.png) · [检索对比](assets/studio-similar.png) · [向量空间](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [保存查询](assets/studio-sql-save.png) · [历史版本](assets/studio-history.png) · [筛选](assets/studio-filter.png) · [深色模式](assets/studio-filter-dark.png) · [资源浏览](assets/studio-explorer.png) · [版本差异](assets/studio-versions.png)
+
+## 在 Work 中分析数据
+
+Dory 0.45.0 及以上版本可将结果快照用于 Chart 和 Report。选择本地或对象存储连接后，使用以下只读方法。
+
+- `workCount` 在数据源端统计符合条件的记录数。使用 `workQuery` 读取标量字段。例如 `{"table":"products","columns":["id","name"],"pageSize":50}` 会按固定版本读取示例的 123 行。需要筛选时传入 `filter`，例如 `[{"column":"id","op":"lte","value":"120"}]`。可重跑的最新版本查询支持手动刷新。
+- `workSearch` 支持 `vector`、`fts` 和 `hybrid`。在工具和参数中同时指定 `topK`。全文检索要求已有全文索引。以内部 `rowId` 为样本时还需传入对应的 `version`。每次最多返回 200 个匹配项，响应大小限制可能缩短结果。检索与指定版本的查询仅保留快照。
+- Knowledge 通过 `describeMetadata` 读取完整字段定义。检查结构变化不会直接修改 Markdown。
 
 ## 启动离线示例
 
@@ -99,6 +107,8 @@ npm run check
 npm run build
 npm run package
 ```
+
+本地安装时运行 `npm run package:local`，再从 `dist/local` 选择未签名的 `local.lancedb-studio` 安装包。它使用独立的驱动 ID `local-lancedb`，保留 `dist` 中原有的 `dory.lancedb-studio` 安装包。
 
 请在目标平台打包。Linux 需要 GNU binutils 中的 `strip`。App Kit 选择锁定的原生绑定，生成 `.dory/build` 和 `dist/*.doryapp`。签名和发布需要单独授权。
 

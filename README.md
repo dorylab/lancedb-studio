@@ -2,11 +2,19 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-LanceDB Studio 1.2.0 provides a read-only Dory workspace. Start with a mislabelled image, find similar training examples, compare indexed and exact retrieval, and save the records you want to review. No model credentials are needed for the sample.
+LanceDB Studio 1.5.0 provides a read-only Dory workspace. Start with a mislabelled image, find similar training examples, compare indexed and exact retrieval, and save the records you want to review. No model credentials are needed for the sample.
 
 On a compatible Dory host, authorized Work actions can append, update or delete one row at a time in an existing local table. In confirmation mode, review the arguments before approving. Use the latest table version and supply all fields for an insert. Before an update or deletion, use `query` to read the row and take its exact internal `id` from the same version. After a change, read the latest version again. Each request is limited to 16 KiB. Tables with automatic embeddings and object storage remain read-only.
 
 [Table](assets/studio-table.png) · [Gallery](assets/studio-gallery.png) · [Search comparison](assets/studio-similar.png) · [Embeddings](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [Save a query](assets/studio-sql-save.png) · [Version history](assets/studio-history.png) · [Filters](assets/studio-filter.png) · [Dark mode](assets/studio-filter-dark.png) · [Explorer](assets/studio-explorer.png) · [Version differences](assets/studio-versions.png)
+
+## Analyze data in Work
+
+Dory 0.45.0 and later can reuse snapshots in Chart and Report. Local and object storage connections support these read-only methods.
+
+- `workCount` counts matching rows at the source. Use `workQuery` to fetch scalar columns. For example, `{"table":"products","columns":["id","name"],"pageSize":50}` reads the 123 sample rows at a pinned version. Optionally pass a `filter` such as `[{"column":"id","op":"lte","value":"120"}]`. Eligible latest-version queries support manual refresh.
+- `workSearch` supports `vector`, `fts` and `hybrid`. Specify `topK` in both the tool and its arguments. Text retrieval requires a full-text index. Supply a matching `version` for a seed `rowId`. Response size can shorten results below the 200-hit maximum. Searches and explicitly versioned queries retain fixed snapshots.
+- Knowledge reads field definitions through `describeMetadata`. Schema checks leave Markdown unchanged.
 
 ## Start the offline demo
 
@@ -87,6 +95,8 @@ npm run check
 npm run build
 npm run package
 ```
+
+Run `npm run package:local` to install locally. Use the unsigned `local.lancedb-studio` package from `dist/local`. Its driver ID is `local-lancedb`. The original `dory.lancedb-studio` package stays in `dist`.
 
 Build on the target platform. Linux requires GNU binutils for `strip`. App Kit selects the locked native binding and writes `.dory/build` and `dist/*.doryapp`. Signing and publication need separate authorization.
 

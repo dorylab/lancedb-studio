@@ -12,6 +12,7 @@ import type {
 } from '@getdory/app-protocol';
 import { defineDriver, driverFeatures } from '@getdory/app-protocol/driver';
 import manifest from '../../dory.manifest.json';
+import { workRead, workFields } from './work';
 import { changeRow } from './writes';
 import { analyzeRows, closeAnalysis } from './analysis';
 import { snapshotSqlPage } from './sql';
@@ -129,13 +130,7 @@ function connection(db: Connection, names: string[], directory?: string) {
             return [...names];
         },
         describeTable({ table }: { table: string }, signal?: AbortSignal) {
-            return read(table, signal, ({ fields }) =>
-                fields.map((field) => ({
-                    name: field.name,
-                    type: String(field.type),
-                    nullable: field.nullable,
-                })),
-            );
+            return read(table, signal, ({ fields }) => workFields(fields));
         },
         scan(request: ScanRequest, signal?: AbortSignal) {
             return read(request.table, signal, (snapshot) => scan(snapshot, request, signal));
@@ -193,6 +188,8 @@ function connection(db: Connection, names: string[], directory?: string) {
             const name = args.table;
             check(signal);
             if (!names.includes(name)) throw Error('Unknown table');
+            const work = workRead(method, args, signal);
+            if (work) return read<unknown>(name, signal, work.run, work.version);
             if (method === 'describeSnapshot') {
                 const history = await inspectHistory(db, name, args, signal);
                 return read(name, signal, (s) => describeSnapshot(s, history, signal), history.version);

@@ -2,11 +2,19 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-LanceDB Studio 1.2.0 は Dory で読み取り専用の閲覧・検索画面を提供します。誤ったラベルが付いた画像から類似する学習データを探し、インデックス検索と全件走査の結果を比較して、確認したいレコードを保存できます。サンプルにモデルの API キーは不要です。
+LanceDB Studio 1.5.0 は Dory で読み取り専用の閲覧・検索画面を提供します。誤ったラベルが付いた画像から類似する学習データを探し、インデックス検索と全件走査の結果を比較して、確認したいレコードを保存できます。サンプルにモデルの API キーは不要です。
 
 対応する Dory では、書き込み権限のあるユーザーが Work から既存のローカルテーブルに対して 1 行ずつ追加・更新・削除できます。確認モードでは、承認前に操作内容を確認してください。最新バージョンを使用し、追加時は全フィールドを指定します。更新・削除の前に `query` で対象の行を読み取り、そのバージョンの内部 `id` を使用します。操作後は最新バージョンを再取得してください。リクエストの上限は 16 KiB です。自動で埋め込みを生成するテーブルとオブジェクトストレージは読み取り専用です。
 
 [テーブル](assets/studio-table.png) · [ギャラリー](assets/studio-gallery.png) · [検索結果の比較](assets/studio-similar.png) · [ベクトル空間](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [クエリの保存](assets/studio-sql-save.png) · [バージョン履歴](assets/studio-history.png) · [フィルター](assets/studio-filter.png) · [ダークモード](assets/studio-filter-dark.png) · [エクスプローラー](assets/studio-explorer.png) · [バージョン差分](assets/studio-versions.png)
+
+## Work でデータを分析する
+
+Dory 0.45.0 以降では Chart と Report でスナップショットを再利用できます。ローカルとオブジェクトストレージのどちらでも以下の読み取り専用メソッドを使用できます。
+
+- `workCount` はデータソース側で条件に合う行数を集計します。`workQuery` でスカラー列を取得します。`{"table":"products","columns":["id","name"],"pageSize":50}` はサンプルの 123 行を同じバージョンから取得します。`filter` に `[{"column":"id","op":"lte","value":"120"}]` などを指定できます。再実行可能な最新バージョンのクエリは手動で更新できます。
+- `workSearch` は `vector`、`fts`、`hybrid` に対応します。ツールと引数の両方に `topK` を指定します。全文検索には全文インデックスが必要です。`rowId` を使う場合は対応する `version` も指定します。最大 200 件で応答サイズにも制限があります。検索とバージョン指定のクエリは固定スナップショットとして保存されます。
+- Knowledge は `describeMetadata` でフィールド定義を読み取ります。構造の確認で Markdown は変更されません。
 
 ## オフラインデモを起動する
 
@@ -87,6 +95,8 @@ npm run check
 npm run build
 npm run package
 ```
+
+ローカルにインストールするには `npm run package:local` を実行し、`dist/local` にある未署名の `local.lancedb-studio` を選びます。ドライバー ID は `local-lancedb` で、元の `dory.lancedb-studio` パッケージは `dist` に残ります。
 
 対象プラットフォームでビルドしてください。Linux では `strip` 用の GNU binutils が必要です。App Kit は固定されたネイティブ依存を選び、`.dory/build` と `dist/*.doryapp` を生成します。署名と公開には個別の許可が必要です。
 

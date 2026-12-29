@@ -3,7 +3,7 @@
     "schemaVersion": 2,
     "id": "dory.lancedb-studio",
     "name": "LanceDB Studio",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "publisher": "dorylab",
     "apiVersion": 1,
     "type": "datasource",
@@ -40,16 +40,36 @@
             "snapshotSqlPage",
             "exportRows",
             "objectStorage",
-            "readRerankFields"
+            "readRerankFields",
+            "describeMetadata",
+            "workCount",
+            "workQuery",
+            "workSearch"
         ],
         "reads": [
+            {
+                "method": "describeMetadata",
+                "description": "Return authoritative field names, Arrow types and nullability for {table}. No database is required."
+            },
+            {
+                "method": "workCount",
+                "description": "Count all matching rows at the source. Use {table, filter?: [{column, op: \"eq\", value: \"text\"}], version?}. Omit version for the latest table."
+            },
+            {
+                "method": "workQuery",
+                "description": "Read scalar columns for charts or reports using {table, columns: [\"id\", \"name\"], filter?: [{column, op: \"eq\", value: \"text\"}], version?, pageSize?: 1-50}. Work continues pinned pages automatically. Omit version to refresh later. Never supply doryPage."
+            },
+            {
+                "method": "workSearch",
+                "description": "Rank {table, columns, mode: \"vector\"|\"fts\"|\"hybrid\", topK, filter?}. Set the outer topK to the requested K too. Vector and hybrid need vectorColumn, metric: \"cosine\"|\"l2\"|\"dot\" and either rowId with version or a numeric vector. FTS and hybrid need textColumn and text. At most 200 hits. Use scalar result columns."
+            },
             {
                 "method": "listVersions",
                 "description": "List versions for {table}. The highest version is the latest."
             },
             {
                 "method": "queryRows",
-                "description": "Read {table, version, offset:0, limit:10, columns:[...], filter?:[{column, op:\"eq\", value:\"...\"}]} using the latest listVersions version. Results include rowId strings, distinct from application ids and offsets. Inspect the exact row before changes."
+                "description": "Legacy row inspection before writes. For analysis, prefer workQuery. Read {table, version, offset:0, limit:10, columns:[...], filter?:[{column, op:\"eq\", value:\"...\"}]} using the latest listVersions version. Results include rowId strings, distinct from application ids and offsets. Inspect the exact row before changes."
             }
         ]
     },
@@ -270,5 +290,5 @@
             }
         }
     },
-    "minHostVersion": "0.40.1"
+    "minHostVersion": "0.45.0"
 }

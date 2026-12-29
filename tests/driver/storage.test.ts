@@ -37,6 +37,8 @@ test('remote bindings require a scoped bucket, endpoint and credentials', async 
 test('object storage downgrades capabilities before dispatching record mutations', async () => {
     const lance = createRequire(new URL('../../driver/package.json', import.meta.url))('@lancedb/lancedb');
     const db = await lance.connect('memory://');
+    const images = await db.createTable('images', [{ caption: 'Product' }]);
+    images.close();
     const mock = vi.spyOn(storageDriver, 'connectObjectStore').mockResolvedValueOnce({ db, names: ['images'] });
     try {
         const storage = {
@@ -51,6 +53,17 @@ test('object storage downgrades capabilities before dispatching record mutations
         try {
             expect(connection.capabilities().capabilities).toEqual(['catalog.list', 'schema.read', 'data.scan', 'sql.query']);
             expect(await connection.listTables({})).toEqual(['images']);
+            await expect(connection.invoke({ method: 'workCount', args: { table: 'images' } })).resolves.toMatchObject({
+                scope: 'complete',
+                rows: [{ count: 1 }],
+            });
+            await expect(
+                connection.invoke({ method: 'workQuery', args: { table: 'images', columns: ['caption'] } }),
+            ).resolves.toMatchObject({
+                scope: 'complete',
+                rows: [{ caption: 'Product' }],
+            });
+            await expect(connection.invoke({ method: 'workQuery', args: { table: 'images', action: 'delete' } })).rejects.toThrow();
             await expect(connection.insert({ table: 'images', id: '42', values: { id: 42 } })).rejects.toThrow('FORBIDDEN');
         } finally {
             await connection.close();
@@ -137,6 +150,33 @@ test.skipIf(!process.env.STUDIO_MINIO_BINARY)(
                 },
             })) as { rows: { row: { id: number } }[] };
             expect(hits.rows[0].row.id).toBe(2);
+            await expect(connection.invoke({ method: 'describeMetadata', args: { table: 'images' } })).resolves.toMatchObject({
+                coverage: 'complete',
+                origin: 'declared',
+            });
+            await expect(connection.invoke({ method: 'workQuery', args: { table: 'images', columns: ['id'] } })).resolves.toMatchObject({
+                scope: 'complete',
+                rows: [{ id: 1 }, { id: 2 }],
+            });
+            await expect(
+                connection.invoke({
+                    method: 'workSearch',
+                    args: {
+                        table: 'images',
+                        version: info.version,
+                        mode: 'vector',
+                        metric: 'l2',
+                        rowId: '0',
+                        vectorColumn: 'vector',
+                        columns: ['id'],
+                        topK: 1,
+                    },
+                }),
+            ).resolves.toMatchObject({ scope: 'topK', replayable: false, rows: [{ id: 2, rank: 1 }] });
+            await expect(connection.delete({ table: 'images', id: '0', version: info.version })).rejects.toThrow('FORBIDDEN');
+            await expect(connection.invoke({ method: 'workCount', args: { table: 'images' } })).resolves.toMatchObject({
+                rows: [{ count: 2 }],
+            });
             await expect(connection.scan({ table: '../other' })).rejects.toThrow('Unknown table');
         } finally {
             await connection.close();

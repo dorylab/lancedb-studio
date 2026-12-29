@@ -2,11 +2,19 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Agent](AGENTS.md)
 
-LanceDB Studio 1.2.0 ofrece una interfaz de solo lectura en Dory. Parte de una imagen mal etiquetada, busca ejemplos de entrenamiento similares y compara los resultados del índice con una búsqueda exacta. Guarda los ejemplos que quieras revisar. La muestra funciona sin credenciales de modelos.
+LanceDB Studio 1.5.0 ofrece una interfaz de solo lectura en Dory. Parte de una imagen mal etiquetada, busca ejemplos de entrenamiento similares y compara los resultados del índice con una búsqueda exacta. Guarda los ejemplos que quieras revisar. La muestra funciona sin credenciales de modelos.
 
 En una versión compatible de Dory, Work puede añadir, actualizar o eliminar una fila por operación en tablas locales existentes con autorización de escritura. En el modo de confirmación, revisa los parámetros antes de aprobar. Usa la última versión de la tabla e incluye todos los campos al insertar. Antes de actualizar o eliminar una fila, consulta `query` y usa el `id` interno que devuelve esa versión. Vuelve a consultar la última versión tras cada cambio. El límite por solicitud es de 16 KiB. El almacenamiento de objetos y las tablas con generación automática de vectores siguen siendo de solo lectura.
 
 [Tabla](assets/studio-table.png) · [Galería](assets/studio-gallery.png) · [Comparar búsquedas](assets/studio-similar.png) · [Vectores](assets/studio-embeddings.png) · [SQL](assets/studio-sql.png) · [Guardar consulta](assets/studio-sql-save.png) · [Historial de versiones](assets/studio-history.png) · [Filtros](assets/studio-filter.png) · [Modo oscuro](assets/studio-filter-dark.png) · [Explorador](assets/studio-explorer.png) · [Diferencias entre versiones](assets/studio-versions.png)
+
+## Analizar datos en Work
+
+A partir de Dory 0.45.0, Chart y Report pueden reutilizar instantáneas. Las conexiones locales y de almacenamiento de objetos admiten estos métodos de solo lectura.
+
+- `workCount` cuenta las filas que cumplen las condiciones en el origen. Usa `workQuery` para leer columnas escalares. Por ejemplo, `{"table":"products","columns":["id","name"],"pageSize":50}` lee las 123 filas de muestra de la misma versión. Puedes pasar `filter` con `[{"column":"id","op":"lte","value":"120"}]`. Las consultas repetibles sobre la versión más reciente admiten actualización manual.
+- `workSearch` admite `vector`, `fts` e `hybrid`. Indica `topK` en la herramienta y en sus argumentos. La búsqueda de texto requiere un índice de texto completo. Para usar `rowId` como referencia, especifica su `version`. El tamaño de la respuesta puede reducir el máximo de 200 resultados. Las búsquedas y las consultas con versión explícita conservan instantáneas fijas.
+- Knowledge lee las definiciones de campos mediante `describeMetadata`. La comprobación de cambios conserva el Markdown original.
 
 ## Iniciar la demostración sin conexión
 
@@ -87,6 +95,8 @@ npm run check
 npm run build
 npm run package
 ```
+
+Para instalar en local, ejecuta `npm run package:local` y selecciona el paquete sin firmar `local.lancedb-studio` de `dist/local`. Su controlador es `local-lancedb`. El paquete original `dory.lancedb-studio` permanece en `dist`.
 
 Compila en la plataforma de destino. En Linux necesitas GNU binutils para `strip`. App Kit selecciona el módulo nativo de la versión fijada y genera `.dory/build` y `dist/*.doryapp`. La firma y la publicación requieren permisos separados.
 

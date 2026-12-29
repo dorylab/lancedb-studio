@@ -62,7 +62,7 @@ async function displayBlob(
     }
 }
 
-function supportedScalar({ type }: Field) {
+export function supportedScalar({ type }: Field) {
     return (
         DataType.isInt(type) ||
         DataType.isFloat(type) ||
